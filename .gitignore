@@ -134,3 +134,8 @@ dmypy.json
 .vscode
 .sqlite3
 .collected-static/
+deployment/offline/wheels/*.whl
+deployment/offline/python/*.tar.gz
+deployment/offline/python/SHA256SUMS
+deployment/runtime/
+wiir-ko-linux-offline.tar.gz

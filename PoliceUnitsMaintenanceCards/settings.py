@@ -4,8 +4,9 @@ import environ
 from environ import Env
 from pathlib import Path
 
+BASE_DIR = Path(__file__).resolve().parent.parent
 env = Env()
-environ.Env.read_env()
+environ.Env.read_env(BASE_DIR / 'PoliceUnitsMaintenanceCards' / '.env')
 
 """
 Django settings for PoliceUnitsMaintenanceCards project.
@@ -22,8 +23,6 @@ https://docs.djangoproject.com/en/4.1/ref/settings/
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
-BASE_DIR = Path(__file__).resolve().parent.parent
-
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.1/howto/deployment/checklist/
 
@@ -33,7 +32,12 @@ SECRET_KEY = env('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
 
-ALLOWED_HOSTS = ['0.0.0.0', '127.0.0.1', 'localhost']
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['0.0.0.0', '127.0.0.1', 'localhost'])
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+if env.bool('TRUST_X_FORWARDED_PROTO', default=False):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE', default=False)
+CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE', default=False)
 
 # Application definition
 

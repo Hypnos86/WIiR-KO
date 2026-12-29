@@ -1,0 +1,3 @@
+*.sh text eol=lf
+deployment/offline/**/SHA256SUMS text eol=lf
+deployment/offline/**/*.sha256 text eol=lf
