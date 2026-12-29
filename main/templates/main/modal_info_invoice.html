@@ -1,110 +1,51 @@
-{% load static %}
-{% load humanize %}
-{% block content %}
-<div>
-  <form class="p-4" method="GET" action="{% url 'main:infoInvoice' id %}">
-    {% csrf_token %}
-    <div>
-      <div class="d-flex justify-content-around align-items-center">
-        {% if user.is_authenticated %}
-        <div></div>
-        <div class="h5 m-0">
-          <span class="text-muted">Nr. dokumentu:&nbsp;</span>
-          <span class="">{{ invoice }}</span>
-        </div>
-        <a
-          class="btn-menu"
-          href="{% url 'invoices:editInvoice' invoice.slug %}"
-          data-toggle="info"
-          title="Podgląd">
-          <i class="bi bi-file-earmark-text custom-icon"></i>
-        </a>
-        {% else %}
-        <div class="h5 m-0">
-          <span class="text-muted">Nr. dokumentu:&nbsp;</span>
-          <span class="">{{ invoice }}</span>
-        </div>
-        {% endif %}
-      </div>
-      <div class="d-flex justify-content-around my-4">
-        <div>
-          <ul class="small-list">
-            <li class="my-1">
-              <span class="text-muted">Rodzaj dokumentu:&nbsp;</span
-              ><span>{{ invoice.doc_types }}</span>
-            </li>
-            <li class="my-1">
-              <span class="text-muted">Termin płatności:&nbsp;</span
-              ><span>{{ invoice.date_of_payment|date:'d.m.Y' }} r.</span><br />
-            </li>
-            <li class="my-1">
-              <span class="text-muted">Data wprowadzenia do systemu:&nbsp;</span
-              ><span>{{ invoice.creation_date|date:'d.m.Y' }} r.</span>
-            </li>
-          </ul>
-        </div>
-        <div>
-          <ul class="small-list">
-            <li class="my-1">
-              <span class="text-muted">Data wpływu:&nbsp;</span
-              ><span>{{ invoice.date_receipt|date:'d.m.Y' }} r.</span>
-            </li>
-            <li class="my-1">
-              <span class="text-muted">Kwota faktury:&nbsp;</span>
-              {% if invoice.sum %}
-              <span class="bold">{{ invoice.sum|intcomma }} zł</span><br />
-              {% else %}
-              <span class="bold">0 zł</span><br />
-              {% endif %}
-            </li>
-          </ul>
-        </div>
-      </div>
-      {% if invoice.information %}
-      <div class="my-2">
-        <p>
-          <span class="text-muted">Informacje:&nbsp;</span>
-          {{ invoice.information }}
-        </p>
-      </div>
-      {% endif %}
-    </div>
-    <div class="mt-3">
-      <ul class="list-group">
-        {% for item in items %} {% if user.is_authenticated or item.section.section == accessSection %}
-        <li
-          class="list-group-item d-flex justify-content-between"
-          data-toggle="info"
-          title="{{ item.information }}"
-        >
-          {% if user.is_authenticated %}
-          <span>
-            {{ item.unit.type.type_short }} {{ item.unit.city }},
-            {{item.unit.address }} ({{ item.unit.county_unit }})
-            <a
-              class="w-50 color-sea"
-              href="{% url 'main:unit_details' item.unit.county_unit.slug item.unit.slug year %}"
-              data-toggle="info"
-              title="Przenieś"><i class="bi bi-folder-symlink custom-icon"></i></a>
-          </span>
-          {% else %}
-          <span class="w-50">
-            {{ item.unit.type.type_short }} {{ item.unit.city }}, {{item.unit.address }} ({{ item.unit.county_unit }})</span>
-          {% endif %}
-          <div class="d-flex justify-content-between w-50">
-            <span class="">| {{ item.section.section }} - {{ item.group }} - §{{item.paragraph.paragraph }} |</span>
-            <span class="bold">{{ item.sum|intcomma }} zł</span>
-          </div>
-        </li>
-        {% endif %}
-        {% endfor %}
-      </ul>
-    </div>
-  </form>
+<div class="modal-header invoice-heading">
+  <div class="flex-grow-1">
+    <p class="sheet-label">{{ invoice.doc_types }}</p>
+    <h2 class="h5 fw-bold mb-0" id="invoice-title">{{ invoice.no_invoice }}</h2>
+  </div>
+  {% if user.is_authenticated %}
+  <a class="btn-menu square-action" href="{% url 'invoices:editInvoice' invoice.slug %}" title="Otwórz dokument" aria-label="Otwórz dokument">
+    <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+  </a>
+  {% endif %}
+  <button type="button" class="btn-menu square-action" data-bs-dismiss="modal" aria-label="Zamknij" title="Zamknij">
+    <i class="bi bi-x-lg" aria-hidden="true"></i>
+  </button>
 </div>
-<script>
-  $(function () {
-    $('[data-toggle="info"]').tooltip();
-  });
-</script>
-{% endblock %}
+<div class="modal-body invoice-preview">
+  <dl class="invoice-facts">
+    <div><dt>Wystawienie</dt><dd>{{ invoice.date|date:"d.m.Y" }}</dd></div>
+    <div><dt>Wpływ</dt><dd>{{ invoice.date_receipt|date:"d.m.Y" }}</dd></div>
+    <div><dt>Wprowadzenie</dt><dd>{{ invoice.creation_date|date:"d.m.Y" }}</dd></div>
+    <div><dt>Termin płatności</dt><dd>{{ invoice.date_of_payment|date:"d.m.Y" }}</dd></div>
+    <div class="invoice-total"><dt>Kwota brutto</dt><dd>{{ invoice.sum|default_if_none:0|floatformat:"2g" }} zł</dd></div>
+  </dl>
+  {% if invoice.information %}
+  <p class="small mt-3"><strong>Informacje</strong> · {{ invoice.information }}</p>
+  {% endif %}
+  <h3 class="h6 fw-bold mt-4 mb-2">Pozycje dokumentu</h3>
+  <ul class="invoice-lines">
+    {% for item in items %}
+    <li class="invoice-line">
+      <div class="line-address">
+        <strong>{{ item.unit.type.type_short }} {{ item.unit.city }}</strong>
+        <p class="text-secondary small">{{ item.unit.address }} ({{ item.unit.county_unit }})</p>
+        {% if item.information %}<p class="small">{{ item.information }}</p>{% endif %}
+      </div>
+      <div class="line-code">
+        <span>{{ item.paragraph.name }}</span>
+        <p class="small text-secondary">{{ item.section.section|default:"—" }} · {{ item.group }} · § {{ item.paragraph.paragraph }}</p>
+      </div>
+      <strong class="line-amount">{{ item.sum|floatformat:"2g" }} zł</strong>
+      {% if user.is_authenticated %}
+      <a class="btn-menu square-action" href="{% url 'main:unit_details' item.unit.county_unit.slug item.unit.slug year %}"
+         aria-label="Otwórz kartę obiektu {{ item.unit.city }}, {{ item.unit.address }}" title="Otwórz kartę obiektu">
+        <i class="bi bi-folder-symlink" aria-hidden="true"></i>
+      </a>
+      {% endif %}
+    </li>
+    {% empty %}
+    <li class="p-3 text-center text-secondary">Brak pozycji do wyświetlenia.</li>
+    {% endfor %}
+  </ul>
+</div>

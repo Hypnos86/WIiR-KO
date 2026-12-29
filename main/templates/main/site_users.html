@@ -1,89 +1,98 @@
 {% extends 'base.html' %}
-{% load static %}
-{% load bootstrap %}
-
 {% block content %}
-{% if user.is_superuser %}
-<div class="container pt-5">
-    <div class="row mb-2 align-items-center">
-        <div class="col-sm-1 col-md-1 col-lg-2 d-flex align-items-center">
-            <a href="{% url 'main:welcome' %}" class="btn-menu">
-                <span class="bi bi-arrow-90deg-left custom-icon"></span>
-            </a>
-        </div>
-        <div class="col-sm-10 col-md-10 col-lg-8">
-            <div class="text-center">
-                <h5 class="h5 m-0 text-uppercase text-secondary">
-                    Użytkownicy
-                </h5>
-            </div>
-        </div>
+<section class="container report-page users-page">
+  <header class="county-heading">
+    <div class="d-flex align-items-center gap-3">
+      <a class="btn-menu square-action" href="{% url 'main:welcome' %}" aria-label="Wróć do kart"><i class="bi bi-arrow-left"></i></a>
+      <div>
+        <h1 class="h3 fw-bold mb-0">Użytkownicy</h1>
+        <p class="text-secondary small mb-0">Konta i uprawnienia dostępu do aplikacji</p>
+      </div>
+    </div>
+    <a class="btn btn-main" href="{% url 'admin:auth_user_add' %}"><i class="bi bi-person-plus me-2" aria-hidden="true"></i>Dodaj użytkownika</a>
+  </header>
+
+  <div class="report-panel">
+    <form class="report-filter users-filter" action="{% url 'main:usersSite' %}" method="get">
+      <label>Szukaj użytkownika
+        <input class="form-control" type="search" name="q" value="{{ filters.q }}" placeholder="Nazwa, imię, nazwisko lub e-mail">
+      </label>
+      <label>Rola
+        <select class="form-select" name="role">
+          <option value="">Wszystkie</option>
+          <option value="superuser" {% if filters.role == 'superuser' %}selected{% endif %}>Administratorzy</option>
+          <option value="staff" {% if filters.role == 'staff' %}selected{% endif %}>Personel</option>
+          <option value="user" {% if filters.role == 'user' %}selected{% endif %}>Użytkownicy</option>
+        </select>
+      </label>
+      <label>Status
+        <select class="form-select" name="status">
+          <option value="">Wszystkie</option>
+          <option value="active" {% if filters.status == 'active' %}selected{% endif %}>Aktywni</option>
+          <option value="inactive" {% if filters.status == 'inactive' %}selected{% endif %}>Nieaktywni</option>
+        </select>
+      </label>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button class="btn btn-main" type="submit">Szukaj</button>
+        <a class="btn-menu" href="{% url 'main:usersSite' %}">Wyczyść</a>
+      </div>
+    </form>
+
+    <div class="unit-counts users-counts">
+      <strong>Wyniki · {{ users.paginator.count }}</strong>
+      <span>Wszystkie konta <b>{{ counts.total }}</b></span>
+      <span>Aktywne <b>{{ counts.active }}</b></span>
+      <span>Personel <b>{{ counts.staff }}</b></span>
     </div>
 
-    <div class="row justify-content-center">
-        <div class="col-md-12 col-lg-10">
-            <div class="shadow-sm border-0">
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped align-middle mb-0 my-table">
-                        <thead class="table-dark">
-                            <tr class="text-center my-table-tr">
-				                <th colspan="2" scope="col" class="py-3">Użytkownik</th>
-                                <th scope="col" class="py-3">Grupa</th>
-                                <th scope="col" class="py-3">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for user in users %}
-                            <tr class="my-table-tr">
-				                <td class="ps-4" width="auto"></td>
-                                <td class="ps-4 nowrap" width="auto" scope="col">
-                                    <div class="d-flex flex-column">
-                                        {% if user.first_name and user.last_name %}
-                                            <span class="fw-bold text-dark">{{ user.first_name }} {{ user.last_name.0 }}.</span><br>
-                                            <small class="badge bg-success text-white">{{user.username}}</small>
-                                        {% else %}
-                                            <span class="fw-bold text-dark">{{ user.username }}</span>
-                                        {% endif %}
-                                        
-                                        {% if user.is_staff %}
-                                            <small class="text-danger font-monospace" style="font-size: 0.75rem;">
-                                                <i class="bi bi-shield-lock text"></i> Admin
-                                            </small>
-                                        {% endif %}
-                                    </div>
-                                </td>
-                                
-                                <td class="text-center" width="auto">
-                                    {% for group in user.groups.all %}
-                                        <span class="badge tag fw-normal px-3 m-1">{{ group.name }}</span>
-                                    {% empty %}
-                                        <span class="text-muted small italic">brak przypisania</span>
-                                    {% endfor %}
-                                </td>
-
-                                <td class="text-center" width="auto">
-                                    {% if user.is_active %}
-                                        <span class="badge bg-success-soft text-success p-2">
-                                            <i class="bi bi-check-circle-fill fs-5" title="Aktywny"></i>
-                                        </span>
-                                    {% else %}
-                                        <span class="badge bg-danger-soft text-danger p-2">
-                                            <i class="bi bi-dash-circle fs-5" title="Nieaktywny"></i>
-                                        </span>
-                                    {% endif %}
-                                </td>
-                            </tr> 
-                            {% empty %}
-                            <tr>
-                                <td colspan="3" class="text-center py-4 text-muted">Brak użytkowników do wyświetlenia.</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+    {% if users %}
+    <div class="register-scroll" tabindex="0" role="region" aria-label="Lista użytkowników">
+      <table class="unit-register users-register">
+        <thead>
+          <tr><th>Użytkownik</th><th>Rola</th><th>Grupy</th><th>Status</th><th><span class="visually-hidden">Akcje</span></th></tr>
+        </thead>
+        <tbody>
+          {% for account in users %}
+          <tr>
+            <td>
+              <strong>{{ account.username }}</strong>
+              {% if account.first_name or account.last_name %}<span class="users-detail">{{ account.first_name }} {{ account.last_name }}</span>{% endif %}
+              {% if account.email %}<span class="users-detail">{{ account.email }}</span>{% endif %}
+            </td>
+            <td>
+              {% if account.is_superuser %}<span class="user-role user-role-admin"><i class="bi bi-shield-lock" aria-hidden="true"></i>Administrator</span>
+              {% elif account.is_staff %}<span class="user-role"><i class="bi bi-person-gear" aria-hidden="true"></i>Personel</span>
+              {% else %}<span class="user-role"><i class="bi bi-person" aria-hidden="true"></i>Użytkownik</span>{% endif %}
+            </td>
+            <td>
+              <div class="users-groups">
+                {% for group in account.groups.all %}<span class="user-group">{{ group.name }}</span>
+                {% empty %}<span class="users-detail">Brak przypisania</span>{% endfor %}
+              </div>
+            </td>
+            <td>{% if account.is_active %}<span class="unit-state success bg-success-soft">Aktywny</span>{% else %}<span class="unit-state text-danger bg-danger-soft">Nieaktywny</span>{% endif %}</td>
+            <td><a class="btn-menu square-action" href="{% url 'admin:auth_user_change' account.pk %}" aria-label="Edytuj użytkownika {{ account.username }}" title="Edytuj użytkownika"><i class="bi bi-pencil-square" aria-hidden="true"></i></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
-</div>
-{% endif %}
+    {% else %}
+    <div class="report-empty users-empty">
+      <i class="bi bi-people" aria-hidden="true"></i>
+      <h2 class="h5">Nie znaleziono użytkowników</h2>
+      <p class="mb-0">Zmień filtry lub wyczyść wyszukiwanie.</p>
+    </div>
+    {% endif %}
+
+    {% if users.has_other_pages %}
+    <nav class="unit-pages" aria-label="Strony użytkowników">
+      <span>{{ users.start_index }}–{{ users.end_index }} z {{ users.paginator.count }}</span>
+      {% if users.has_previous %}<a class="btn-menu" href="?{{ filter_query }}&amp;page={{ users.previous_page_number }}">Poprzednia</a>{% endif %}
+      <span>Strona {{ users.number }} z {{ users.paginator.num_pages }}</span>
+      {% if users.has_next %}<a class="btn-menu" href="?{{ filter_query }}&amp;page={{ users.next_page_number }}">Następna</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
+</section>
 {% endblock %}

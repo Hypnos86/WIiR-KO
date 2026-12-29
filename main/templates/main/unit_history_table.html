@@ -1,0 +1,39 @@
+{% if history.years %}
+<div class="register-scroll history-scroll" role="region" tabindex="0"
+     aria-label="{% if media %}Zużycie mediów{% else %}Wydatki brutto w zł{% endif %} według roku terminu płatności">
+  <table class="report-table stats-table history-table">
+    <thead>
+      <tr>
+        <th scope="col">{% if media %}Medium{% else %}Paragraf{% endif %}</th>
+        {% for year in history.years %}<th scope="col">{{ year }}</th>{% endfor %}
+        {% if not media %}<th scope="col">Razem</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in history.rows %}
+      <tr>
+        <th scope="row">
+          <span class="sheet-label">§ {{ row.paragraph.paragraph }}</span>
+          {{ row.paragraph.name }}{% if media and row.measure %} ({{ row.measure }}){% endif %}
+        </th>
+        {% for value in row.values %}
+        <td>{% if value == None %}<span class="text-secondary">—</span>{% else %}{{ value|floatformat:"2g" }}{% endif %}</td>
+        {% endfor %}
+        {% if not media %}<td class="history-total">{% if row.total == None %}—{% else %}{{ row.total|floatformat:"2g" }}{% endif %}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% if not media %}
+    <tfoot>
+      <tr>
+        <th scope="row">Razem brutto</th>
+        {% for amount in history.totals %}<td>{{ amount|floatformat:"2g" }}</td>{% endfor %}
+        <td>{{ history.total|floatformat:"2g" }}</td>
+      </tr>
+    </tfoot>
+    {% endif %}
+  </table>
+</div>
+{% else %}
+<p class="report-empty">{% if media %}Brak danych o zużyciu mediów.{% else %}Brak wydatków dla tego obiektu.{% endif %}</p>
+{% endif %}

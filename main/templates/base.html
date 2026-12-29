@@ -4,15 +4,14 @@
     <head>
         <meta charset="UTF-8"/>
         <meta name="viewport"
-                content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"/>
+                content="width=device-width, initial-scale=1"/>
         <meta http-equiv="X-UA-Compatible" content="ie=edge"/>
         <!-- Bootstrap -->
         <link href="{% static 'main/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet"/>
-        <link href="{% static 'main/style.css' %}" rel="stylesheet"/>
         <!-- Select2 -->
         <link href="{% static 'main/select2/css/select2.min.css' %}" rel="stylesheet"/>
         <!-- Frontend styles -->
-        <link href="{% static 'main/style.css' %}" rel="stylesheet"/>
+        <link href="{% static 'main/style.css' %}?v=20" rel="stylesheet"/>
         <!-- Icon source -->
         <link href="{% static 'main/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet"/>
         <!-- logo -->
@@ -22,10 +21,10 @@
         <!-- jquery -->
         <script src="{% static 'main/bootstrap/jquery/jquery-3.6.0.min.js' %}"></script>
         <script src="{% static 'main/bootstrap/jquery/select2.min.js' %}"></script>
-        <script src="{% static 'main/app.js' %}"></script>
+        <script src="{% static 'main/app.js' %}?v=3"></script>
         <title>Karty Utrzymania Obiektów Wielkopolskiej Policji</title>
     </head>
-    <body>
+    <body class="app-body d-flex flex-column min-vh-100">
         <section>
             {% if user.is_authenticated %}
             <nav class="navbar navbar-expand-lg navbar-dark bg-dark navbar-fixed z-index-nav">
@@ -39,12 +38,12 @@
                         {% endif %}
                     </a>
                     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
-                            aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                            aria-controls="navbarNav" aria-expanded="false" aria-label="Przełącz menu">
                             <span class="navbar-toggler-icon"></span></button>
                     <div class="collapse navbar-collapse" id="navbarNav">
                         <ul class="navbar-nav ml-auto">
                             {% if user.is_authenticated %}
-                            {% if perms.user.can_see_statistics %}
+                            {% if perms.main.can_see_statistics %}
                             <li class="nav-item">
                                 <a class="nav-link" href="{% url 'main:statisticsSite' %}">Statystyki</a>
                             </li>
@@ -74,7 +73,10 @@
                                 <a class="nav-link" href="{% url 'main:genreMain' %}">Rodzajowość</a>
                             </li>
                             <li>
-                                <a href="{% url 'logout' %}" type="button" class="nav-link">Wyloguj</a>
+                                <form method="post" action="{% url 'logout' %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="nav-link border-0 bg-transparent">Wyloguj</button>
+                                </form>
                             </li>
                         </ul>
                     </div>
@@ -90,33 +92,33 @@
                     {% endif %}
                 </div>
                 <div class="p-3">
-                    <button type="button" class="btn btn-outline-dark btn-sm" data-url="{% url 'main:loginApp' %}"
-                            onclick="openLoginModal(this)">Zaloguj
+                    <button class="btn btn-main" type="button" data-bs-toggle="modal" data-bs-target="#login">
+                        <i class="bi bi-person-circle me-2" aria-hidden="true"></i>Zaloguj
                     </button>
                 </div>
             </div>
             {% endif %}
         </section>
-        <main class="footer body mb-footer mt-5">
+        <main class="mb-4{% if user.is_authenticated %} mt-5{% endif %}">
             {% block content %}
 
             {% endblock %}
         </main>
-        <section class="fixed-bottom">
+        <section class="app-footer-shell">
             <!-- Footer -->
-            <footer class="text-center text-white" style="background-color: #0a4275;">
+            <footer class="app-footer text-center text-white">
                 <!-- Grid container -->
-                <div class="container py-1">
+                <div class="container app-footer-actions">
                     <!-- Section: CTA -->
                     <section class="">
-                        <button class="btn btn-light btn-sm bi bi-info-square-fill m-1" data-url="{% url 'main:showHelpModal' %}" onclick="openHelpModal(this)"></button>
+                        <button class="btn btn-light btn-sm bi bi-info-square-fill app-footer-help" type="button" data-url="{% url 'main:showHelpModal' %}" aria-label="Pomoc" onclick="openHelpModal(this)"></button>
                     </section>
                     <!-- Section: CTA -->
                 </div>
                 <!-- Grid container -->
                 <!-- Copyright -->
-                <div class="text-center p-1" style="background-color: rgba(0, 0, 0, 0.2);">
-                    <span>© 2023 Wydział inwestycji i Remontów KWP w Poznaniu</span>
+                <div class="app-footer-copyright text-center">
+                    <span>© 2023 Wydział Inwestycji i Remontów KWP w Poznaniu</span>
                 </div>
                 <!-- Copyright -->
             </footer>
@@ -129,11 +131,13 @@
             </div>
         </div>
         <!-- Modal -->
-        <div class="modal fade" id="login">
-            <div class="modal-dialog" role="document">
-                <div class="modal-content"></div>
+        {% if not user.is_authenticated %}
+        <div class="modal fade" id="login" tabindex="-1" aria-labelledby="login-title">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">{% include "main/registration/login.html" %}</div>
             </div>
         </div>
+        {% endif %}
         <div id="snackbar">Zapisano</div>
     </body>
 </html>

@@ -1,5 +1,5 @@
 import logging
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.shortcuts import render, redirect, get_object_or_404, reverse
 from django.views import View
 from units.forms import UnitForm
@@ -18,7 +18,8 @@ def handle_exception(request, e, method):
     return render(request, TEMPLATE_ERROR, context)
 
 # Create your views here.
-class AddUnitView(LoginRequiredMixin, View):
+class AddUnitView(LoginRequiredMixin, PermissionRequiredMixin, View):
+    permission_required = "units.add_unit"
     template_name = 'units/unit_form.html'
     form_class = UnitForm
     method = 'AddUnitView'
@@ -45,7 +46,8 @@ class AddUnitView(LoginRequiredMixin, View):
             return handle_exception(request, e, self.method)
 
 
-class EditUnitView(LoginRequiredMixin, View):
+class EditUnitView(LoginRequiredMixin, PermissionRequiredMixin, View):
+    permission_required = "units.change_unit"
     template_name = 'units/unit_form.html'
     form_class = UnitForm
     method = 'EditUnitView'
@@ -55,7 +57,7 @@ class EditUnitView(LoginRequiredMixin, View):
             unit = get_object_or_404(Unit, slug=slug)
             slugCard = unit.county_unit.slug
             form = self.form_class(instance=unit)
-            context = {'form': form, 'slugCard': slugCard, 'new': False}
+            context = {'form': form, 'slugCard': slugCard, 'new': False, 'unit': unit}
             return render(request, self.template_name, context)
 
         except Exception as e:
@@ -71,7 +73,7 @@ class EditUnitView(LoginRequiredMixin, View):
                 instance.author = request.user
                 form.save()
                 return redirect(reverse('main:unitCountyMain', kwargs={'countySlug': unit.county_unit.slug}))
-            context = {'form': form, 'slugCard': slugCard, 'new': False}
+            context = {'form': form, 'slugCard': slugCard, 'new': False, 'unit': unit}
             return render(request, self.template_name, context)
         except Exception as e:
             return handle_exception(request, e, self.method)

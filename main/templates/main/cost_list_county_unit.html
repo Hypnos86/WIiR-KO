@@ -1,106 +1,118 @@
 {% extends 'base.html' %}
-{% load static %}
-{% load humanize %}
 {% block content %}
-  <div class="container pt-5">
-    {% if not user.is_authenticated %}
-      <div class="text-center mb-4">
-        <span class="h3 font-weight-bold text-uppercase text-secondary">Karty Obiektów Wielkopolskiej Policji</span>
-      </div>
-    {% endif %}
-    <div class="row mb-1">
-      <div class="col-3 col-sm-3 col-md-3 col-lg-2 align-self-center">
-        <a href="{% url 'main:unitCountyMain' county.slug %}" class="btn-menu"><span class="bi bi-arrow-90deg-left custom-icon"></span></a>
-      </div>
-      <div class="col-6 col-sm-6 col-md-6 col-lg-8 d-flex align-items-center justify-content-center p-0 text-center">
-        <h5 class="h5 m-0 font-weight-bold">Wydatki: {{ county }}</h5>
-      </div>
-      <div class="col-12 col-sm-3 col-md-3 col-lg-2 d-flex align-self-center justify-content-end p-0 py-3">
-        <div class="mx-2">
-          <a class="btn-menu" data-url="{% url 'main:archiveYearsUnitCost' slugCounty %}" onclick="openArchiveModal(this)" data-toggle="info" title="Archiwum"><i class="bi bi-archive-fill custom-icon"></i></a>
-        </div>
-        <div class="mx-2">
-          <a class="btn-menu" data-url="{% url 'main:mediaInfoCountyModal' slugCounty year %}" onclick="openInfoCountyModal(this)" data-toggle="info" title="Media"><span class="bi bi-calculator-fill custom-icon"></span></a>
-        </div>
-        <div class="mx-2">
-          <a class="btn-menu" href="{% url 'main:csvForCountyUnit' county.slug year %}" data-toggle="info" title="Zapisz"><span class="bi bi-download custom-icon"></span></a>
-        </div>
+<section class="container report-page county-cost-page">
+  <header class="county-heading">
+    <div class="d-flex align-items-center gap-3">
+      <a class="btn-menu square-action" href="{% url 'main:unitCountyMain' county.slug %}"
+         aria-label="Wróć do obiektów w powiecie {{ county.name }}" title="Wróć do obiektów">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      </a>
+      <div>
+        <p class="sheet-label">Karta powiatu · {{ county.name }}</p>
+        <h1 class="h3 fw-bold mb-0">Wydatki obiektów</h1>
       </div>
     </div>
-  </div>
-  <div class="text-center text-uppercase my-2">
-    Zestawienie dla <span class="info-color">{{ year }}</span> roku
-  </div>
-  <div class="m-3">
-    {% if items %}
-      <table class="table table-striped table-hover table-caption mb-5 font-size">
-        <thead class="table-dark">
-          <tr class="text-center">
-            <th align="center" valign="middle" width="15%" scope="col">Jednostka</th>
-            {% for paragraph in paragraphs %}
-              <th align="center" valign="middle" width="auto" scope="col" data-toggle="info" title="{{ paragraph.name }}">§
-                {{ paragraph.paragraph }}</th>
-            {% endfor %}
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in items %}
-            <tr>
-              <td class="table-vertical" align="left" valign="middle" scope="col">
-                <div class="d-flex justify-content-between align-items-center" data-toggle="info" title="{{ item.address }}">
-                  <span>
-                    {{ item.unit }} {% if item.objectName %}
-                      - {{ item.objectName }} -
-                    {% endif %}
-                  </span>
-                  {% if item.status %}
-                    <i class="bi bi-check-circle-fill success" data-toggle="info" title="Aktualny"></i>
-                  {% else %}
-                    <i class="bi bi-dash-circle text-danger" data-toggle="info" title="Zdany"></i>
-                  {% endif %}
-                </div>
-              </td>
-              {% for object in item.objects %}
-                <td class="table-vertical" align="center" valign="middle" scope="col">
-                  {{ object.sum|intcomma }} zł <br />
-                </td>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn-menu" type="button" data-url="{% url 'main:archiveYearsUnitCost' county.slug %}" onclick="openArchiveModal(this)">
+        <i class="bi bi-archive me-2" aria-hidden="true"></i>Archiwum
+      </button>
+      <button class="btn-menu" type="button" data-url="{% url 'main:mediaInfoCountyModal' county.slug year %}" onclick="openInfoCountyModal(this)">
+        <i class="bi bi-calculator me-2" aria-hidden="true"></i>Zużycie mediów
+      </button>
+      <a class="btn btn-main" href="{% url 'main:csvForCountyUnit' county.slug year %}">
+        <i class="bi bi-download me-2" aria-hidden="true"></i>Eksport CSV
+      </a>
+    </div>
+  </header>
+
+  <div class="report-panel">
+    <nav class="date-shortcuts county-cost-years" aria-label="Rok terminu płatności">
+      <strong>Rok płatności</strong>
+      {% for option in years %}
+      <a href="{% url 'main:countyCostUnit' county.slug option %}" {% if option == year %}aria-current="true"{% endif %}>{{ option }}</a>
+      {% endfor %}
+    </nav>
+    <div class="payment-summary county-cost-summary">
+      <div><p>Wydatki brutto w {{ year }} r.</p><strong>{{ report.total|floatformat:'2g' }} zł</strong></div>
+      <div><p>Obiekty z pozycjami</p><strong>{{ report.booked_units }} / {{ report.rows|length }}</strong></div>
+      <div><p>Paragrafy z pozycjami</p><strong>{{ report.paragraphs|length }}</strong></div>
+    </div>
+
+    {% if report.paragraphs %}
+    <section class="county-cost-section" aria-labelledby="county-paragraphs-title">
+      <div class="county-cost-section-heading">
+        <h2 class="h5 mb-0" id="county-paragraphs-title">Wydatki według paragrafów</h2>
+        <span>{{ report.paragraphs|length }} paragrafów</span>
+      </div>
+      <div class="county-cost-overview">
+        {% for entry in report.paragraphs %}
+        <div class="county-cost-total">
+          <div><span class="county-cost-code">§ {{ entry.paragraph.paragraph }}</span><span class="county-cost-name">{{ entry.paragraph.name }}</span></div>
+          <strong>{{ entry.total|floatformat:'2g' }} zł</strong>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% else %}
+    <p class="report-empty county-cost-empty">Brak wydatków z terminem płatności w {{ year }} roku. Wybierz inny rok powyżej.</p>
+    {% endif %}
+
+    {% if report.rows %}
+    <section class="county-cost-section" aria-labelledby="county-units-title">
+      <div class="county-cost-section-heading">
+        <h2 class="h5 mb-0" id="county-units-title">Obiekty w powiecie</h2>
+        <span>{{ report.rows|length }} obiektów</span>
+      </div>
+      <div class="county-cost-units">
+        {% for row in report.rows %}
+        <details class="county-cost-unit" {% if forloop.first %}open{% endif %}>
+          <summary>
+            <div class="county-cost-unit-name">
+              <strong>{{ row.unit.type.type_short }} {{ row.unit.city }}{% if row.unit.object_name %} · {{ row.unit.object_name }}{% endif %}</strong>
+              <span>{{ row.unit.address }}</span>
+            </div>
+            {% if row.unit.status %}<span class="unit-state success bg-success-soft">Aktywny</span>
+            {% else %}<span class="unit-state text-danger bg-danger-soft">Zdany</span>{% endif %}
+            <strong class="county-cost-amount">{{ row.total|floatformat:'2g' }} zł</strong>
+            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+          </summary>
+          <div class="county-cost-unit-body">
+            {% if row.costs %}
+            <div class="county-cost-lines">
+              {% for cost in row.costs %}
+              <div>
+                <span><b>§ {{ cost.paragraph.paragraph }}</b> {{ cost.paragraph.name }}</span>
+                <strong>{{ cost.total|floatformat:'2g' }} zł</strong>
+              </div>
               {% endfor %}
-            </tr>
-          {% endfor %}
-        </tbody>
-        <tfoot>
-          <tr class="footer-sum">
-            <td align="right" valign="middle" scope="col" class="text-uppercase table-vertical">Razem</td>
-            {% for par, sum in paragraphSums.items %}
-              <td class="table-vertical" align="center" valign="middle" width="200" scope="col">{{ sum|intcomma }} zł</td>
-            {% endfor %}
-          </tr>
-        </tfoot>
-      </table>
+            </div>
+            {% else %}<p class="text-secondary mb-0">Brak wydatków w tym roku.</p>{% endif %}
+            <a class="county-cost-unit-link" href="{% url 'main:unitDetailsInfo' row.unit.slug %}?year={{ year }}">
+              Historia wydatków obiektu <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </a>
+          </div>
+        </details>
+        {% endfor %}
+      </div>
+    </section>
     {% endif %}
   </div>
-  <!-- Modal -->
-  <div class="modal fade" id="archiveModal">
-    <div class="modal-dialog" role="document">
-      <div class="modal-content"></div>
-    </div>
-  </div>
-  <div class="modal fade" id="infoModal">
-    <div class="modal-dialog modal-xl" role="document">
-      <div class="modal-content"></div>
-    </div>
-  </div>
-  <script type="text/javascript">
-    function openArchiveModal(button) {
-      var url = $(button).data('url')
-      $('#archiveModal .modal-content').load(url)
-      $('#archiveModal').modal('show')
-    }
-    
-    function openInfoCountyModal(button) {
-      var url = $(button).data('url')
-      $('#infoModal .modal-content').load(url)
-      $('#infoModal').modal('show')
-    }
-  </script>
+</section>
+
+<div class="modal fade" id="archiveModal" tabindex="-1" aria-label="Archiwum lat">
+  <div class="modal-dialog" role="document"><div class="modal-content"></div></div>
+</div>
+<div class="modal fade" id="infoModal" tabindex="-1" aria-label="Zużycie mediów w powiecie">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document"><div class="modal-content"></div></div>
+</div>
+<script>
+  function openArchiveModal(button) {
+    $('#archiveModal .modal-content').load(button.dataset.url);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('archiveModal')).show();
+  }
+  function openInfoCountyModal(button) {
+    $('#infoModal .modal-content').load(button.dataset.url);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('infoModal')).show();
+  }
+</script>
 {% endblock %}

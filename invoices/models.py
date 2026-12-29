@@ -185,7 +185,7 @@ class InvoiceItems(models.Model):
     def save(self, *args, **kwargs):
         if self.consumption is None:
             self.consumption = 0
-        super().save()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.section}-{self.group}-{self.paragraph}"

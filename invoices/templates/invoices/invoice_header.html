@@ -1,0 +1,34 @@
+<header class="county-heading">
+  <div class="d-flex align-items-center gap-3">
+    <a class="btn-menu square-action" href="{% if perms.invoices.view_invoice %}{% url 'main:invoiceSite' %}{% else %}{% url 'main:welcome' %}{% endif %}"
+       aria-label="Wróć" title="Wróć"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+    <div>
+      <p class="sheet-label">Rejestr faktur{% if invoice %} · {{ invoice.doc_types }}{% endif %}</p>
+      <h1 class="h3 fw-bold mb-0">{% if new %}Nowa faktura{% else %}{{ invoice.no_invoice }}{% endif %}</h1>
+    </div>
+  </div>
+  {% if invoice %}
+  <nav class="invoice-switch" aria-label="Widok faktury">
+    <a href="{% url 'invoices:editInvoice' invoice.slug %}" {% if not on_items %}aria-current="page"{% endif %}>
+      <i class="bi bi-file-earmark-text" aria-hidden="true"></i> Dokument
+    </a>
+    <a href="{% url 'invoices:addItems' invoice.slug %}" {% if on_items %}aria-current="page"{% endif %}>
+      <i class="bi bi-list-ul" aria-hidden="true"></i> Pozycje ({{ invoice.items.count }})
+    </a>
+  </nav>
+  {% endif %}
+</header>
+{% for message in messages %}
+<p role="status" class="invoice-notice"><i class="bi bi-check-circle me-2" aria-hidden="true"></i>{{ message }}</p>
+{% endfor %}
+{% if invoice %}
+<div class="payment-summary invoice-summary">
+  <div>
+    <p>Kwota brutto</p>
+    <strong>{% if invoice.sum == None %}Brak kwoty{% else %}{{ invoice.sum|floatformat:"2g" }} zł{% endif %}</strong>
+  </div>
+  <div><p>Wystawienie</p><strong>{{ invoice.date|date:"d.m.Y" }}</strong></div>
+  <div><p>Wpływ</p><strong>{{ invoice.date_receipt|date:"d.m.Y" }}</strong></div>
+  <div><p>Termin płatności</p><strong>{{ invoice.date_of_payment|date:"d.m.Y" }}</strong></div>
+</div>
+{% endif %}

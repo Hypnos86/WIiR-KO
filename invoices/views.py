@@ -1,18 +1,19 @@
 import csv
 import logging
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.http import HttpResponse, JsonResponse
-from django.shortcuts import render, redirect, reverse, get_object_or_404
+from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
-from invoices.models import Invoice, InvoiceItems, DocumentTypes, ContractTypes, Group
+from invoices.models import Invoice, InvoiceItems, DocumentTypes, ContractTypes
 from invoices.forms import InvoiceForm, InvoiceItemsForm
-from units.models import Unit
-from django.core.serializers import serialize
-from core.data_db import ParagraphEnum, GroupsApp
+from django.db.models import Sum, F
+from core.data_db import ParagraphEnum
 
 logger = logging.getLogger(__name__)
 
 TEMPLATE_ERROR = "main/error.html"
+
 
 def handle_exception(request, e, method):
     context = {
@@ -22,297 +23,127 @@ def handle_exception(request, e, method):
     logger.error("Error: %s", e)
     return render(request, TEMPLATE_ERROR, context)
 
-class NewInvoiceView(LoginRequiredMixin, PermissionRequiredMixin, View):
-    template_name = "invoices/form_invoice.html"
-    form_class = InvoiceForm
-    method = "NewInvoiceView"
 
-    # wymagane uprawnienie Django (user + grupy + superuser)
+class NewInvoiceView(LoginRequiredMixin, PermissionRequiredMixin, View):
     permission_required = "invoices.add_invoice"
-    raise_exception = True  # zamiast redirectu na login -> 403 przy braku perms
+    template_name = "invoices/form_invoice.html"
 
     def get(self, request):
-        try:
-            form = self.form_class()
-            doc_types = DocumentTypes.objects.all()
-            context = {
-                "form": form,
-                "doc_types": doc_types,
-                "new": True,
-            }
-            return render(request, self.template_name, context)
-        except Exception as e:
-            return handle_exception(request, e, self.method)
+        form = InvoiceForm(initial={"doc_types": DocumentTypes.objects.first()})
+        return render(request, self.template_name, {"form": form, "new": True})
 
     def post(self, request):
-        try:
-            form = self.form_class(request.POST or None)
-
-            doc_types = DocumentTypes.objects.all()
-            type_contract = ContractTypes.objects.all()
-
-            if form.is_valid():
-                instance = form.save(commit=False)
-                instance.author = request.user
-                instance.save()  # ważne: zapisujemy instancję z ustawionym author
-
-                return redirect(
-                    reverse("invoices:addItems", kwargs={"invoiceSlug": instance.slug})
-                )
-
-            context = {
-                "form": form,
-                "doc_types": doc_types,
-                "type_contract": type_contract,
-                "new": True,
-            }
-            return render(request, self.template_name, context)
-        except Exception as e:
-            return handle_exception(request, e, self.method)
+        form = InvoiceForm(request.POST)
+        if form.is_valid():
+            form.instance.author = request.user
+            invoice = form.save()
+            messages.success(request, "Utworzono dokument.")
+            return redirect("invoices:addItems", invoiceSlug=invoice.slug)
+        return render(request, self.template_name, {"form": form, "new": True})
 
 
-class EditInvoiceView(LoginRequiredMixin, View):
-    template_name = 'invoices/form_invoice.html'
-    method = 'EditInvoiceView'
+class EditInvoiceView(LoginRequiredMixin, PermissionRequiredMixin, View):
+    template_name = "invoices/form_invoice.html"
 
-    def get_invoice(self, invoiceSlug):
-        invoice = Invoice.objects.only("date", "no_invoice", "slug", "sum")
-        return get_object_or_404(invoice, slug=invoiceSlug)
+    def get_permission_required(self):
+        if self.request.method == "POST" or self.request.GET.get("edit") == "1":
+            return ("invoices.change_invoice",)
+        return ("invoices.view_invoice",)
 
     def get(self, request, invoiceSlug):
-        try:
-            invoice = self.get_invoice(invoiceSlug)
-            form = InvoiceForm(instance=invoice)
-            context = {'form': form, 'invoice': invoice, 'new': False}
-            return render(request, self.template_name, context)
-        except Exception as e:
-            return handle_exception(request, e, self.method)
+        invoice = get_object_or_404(Invoice.objects.select_related("doc_types"), slug=invoiceSlug)
+        form = InvoiceForm(instance=invoice) if request.GET.get("edit") == "1" else None
+        return render(request, self.template_name, {"invoice": invoice, "form": form})
 
     def post(self, request, invoiceSlug):
-        try:
-            invoice = self.get_invoice(invoiceSlug)
-            form = InvoiceForm(request.POST, instance=invoice)
-
-            if form.is_valid():
-                instance = form.save(commit=False)
-                instance.author = request.user
-                form.save()
-                return redirect(reverse('invoices:editInvoice', kwargs={'invoiceSlug': instance.slug}))
-
-            context = {'form': form, 'invoice': invoice,'new': False}
-            return render(request, self.template_name, context)
-        except Exception as e:
-            return handle_exception(request, e, self.method)
+        invoice = get_object_or_404(Invoice, slug=invoiceSlug)
+        form = InvoiceForm(request.POST, instance=invoice)
+        if form.is_valid():
+            form.instance.author = request.user
+            invoice = form.save()
+            messages.success(request, "Zapisano zmiany dokumentu.")
+            return redirect("invoices:editInvoice", invoiceSlug=invoice.slug)
+        # ModelForm przypisuje poprawne pola do instancji nawet przy błędzie innego pola.
+        invoice.refresh_from_db()
+        return render(request, self.template_name, {"invoice": invoice, "form": form})
 
 
-class AddInvoiceItemsView(LoginRequiredMixin, View):
-    template_name = 'invoices/form_items.html'
-    form_class = InvoiceItemsForm
-    method = 'AddInvoiceItemsView'
+class AddInvoiceItemsView(LoginRequiredMixin, PermissionRequiredMixin, View):
+    template_name = "invoices/form_items.html"
+    editing = False
 
-    def get_invoice(self, invoiceSlug):
-        invoice = Invoice.objects.only("date", "no_invoice", "slug", "sum")
-        return get_object_or_404(invoice, slug=invoiceSlug)
+    def get_permission_required(self):
+        if self.editing:
+            return ("invoices.change_invoiceitems",)
+        if self.request.method == "POST":
+            return ("invoices.add_invoiceitems",)
+        return ("invoices.view_invoice",)
 
-    def get(self, request, invoiceSlug):
-        try:
-            invoice = self.get_invoice(invoiceSlug)
-            items = invoice.items.all()  # Pobierz wszystkie pozycje faktury powiązane z tą fakturą
+    def get(self, request, invoiceSlug, itemId=None):
+        return self.show_form(request, invoiceSlug, itemId)
 
-            # Tworzenie dodatkowych informacji na temat rozdziałów i sumowania ich
-            counties = []
-            for item in items:
-                sum_value = item.sum
-                exist = False
-                for county in counties:
-                    if item.section.section == county['county']:
-                        county['sum'] += sum_value
-                        exist = True
-                if not exist:
-                    counties.append({'county': item.section.section, 'sum': sum_value})
+    def post(self, request, invoiceSlug, itemId=None):
+        return self.show_form(request, invoiceSlug, itemId)
 
-            # ---------------------------------------------
-            objectsForFile = []
-            for item in invoice.items.all():
-                sum_value = item.sum
-                exist = False
-                for row in objectsForFile:
-                    if item.unit.county_swop.name == row['county']:
-                        row['sum'] = + sum_value
-                        exist = True
-                if not exist:
-                    objectsForFile.append(
-                        {'section': item.section.section, 'county': item.unit.county_swop.name, 'sum': item.sum})
-            # ---------------------------------------------
-            form = self.form_class(
-                initial={'contract_types': ContractTypes.objects.first()}
-            )
+    def show_form(self, request, slug, item_id):
+        invoice = get_object_or_404(Invoice.objects.select_related("doc_types"), slug=slug)
+        items = invoice.items.select_related("unit__type", "section", "group", "paragraph", "contract_types")
+        item = get_object_or_404(items, pk=item_id) if self.editing else None
+        initial = {} if item else {"contract_types": ContractTypes.objects.first()}
+        form = InvoiceItemsForm(request.POST if request.method == "POST" else None,
+                                instance=item, initial=initial)
+        if form.is_valid():
+            instance = form.save(commit=False)
+            instance.invoice_id = invoice
+            instance.author = request.user
+            instance.save()
+            messages.success(request, "Zapisano zmiany pozycji." if self.editing else "Dodano pozycję.")
+            return redirect("invoices:addItems", invoiceSlug=slug)
 
-            context = {'form': form,
-                       "invoice": invoice,
-                       "items": items,
-                       'invoiceSlug': invoiceSlug,
-                       'countiesSum': counties,
-                       'edit_item': False
-                       }
-            return render(request, self.template_name, context)
+        sums = items.values("section__section", "section__name").annotate(total=Sum("sum")).order_by("section__section")
+        measures = {code: unit.replace("m3", "m³") for code, unit in (entry.value for entry in ParagraphEnum)}
+        for row in items:
+            row.measure = measures.get(row.paragraph.paragraph, "")
+        return render(request, self.template_name, {
+            "form": form, "invoice": invoice, "items": items, "section_totals": sums, "measures": measures,
+            "edit_item": self.editing, "item_id": item_id, "on_items": True,
+        })
 
-        except Exception as e:
-            return handle_exception(request, e, self.method)
+
+class EditInvoiceItemsView(AddInvoiceItemsView):
+    editing = True
+
+
+class DeleteInvoiceView(LoginRequiredMixin, PermissionRequiredMixin, View):
+    permission_required = "invoices.delete_invoice"
 
     def post(self, request, invoiceSlug):
-        try:
-            invoice = get_object_or_404(Invoice, slug=invoiceSlug)
-            form = self.form_class(request.POST)
-            items = InvoiceItems.objects.filter(invoice_id=invoice)
-
-            if form.is_valid():
-                instance = form.save(commit=False)
-                instance.invoice_id = invoice
-                instance.author = request.user
-                form.save()
-
-                return redirect(reverse('invoices:addItems', kwargs={'invoiceSlug': invoice.slug}))
-            context = {'form': form, 'invoice': invoice,
-                       'items': items,
-                       'invoiceSlug': invoiceSlug}
-            return render(request, self.template_name, context)
-        except Exception as e:
-            return handle_exception(request, e, self.method)
+        get_object_or_404(Invoice, slug=invoiceSlug).delete()
+        return redirect("main:invoiceSite")
 
 
-class EditInvoiceItemsView(LoginRequiredMixin, View):
-    template_name = 'invoices/form_items.html'
-    form_class = InvoiceItemsForm
-    method = 'EditInvoiceItemsView'
+class DeleteInvoiceItemView(LoginRequiredMixin, PermissionRequiredMixin, View):
+    permission_required = "invoices.delete_invoiceitems"
+
+    def post(self, request, invoiceSlug, item_id):
+        get_object_or_404(InvoiceItems, pk=item_id, invoice_id__slug=invoiceSlug).delete()
+        messages.success(request, "Usunięto pozycję.")
+        return redirect("invoices:addItems", invoiceSlug=invoiceSlug)
 
 
-    def get(self, request, invoiceSlug, itemId):
-        try:
-            invoice = get_object_or_404(Invoice, slug=invoiceSlug)
-            items = invoice.items.all()
-            units = Unit.objects.all()
-            item = get_object_or_404(InvoiceItems, id=itemId)
-            form = self.form_class(instance=item)
-            contract_types = ContractTypes.objects.all()
-
-            # measurementSystemNumberList = []
-            #
-            # for unit in units:
-            #     selected_items = unit.items.all()
-            #     data = []
-            #     for type_object in contract_types:
-            #         for paragraph_enum in ParagraphEnum:
-            #             media_last = selected_items.filter(paragraph__paragraph=paragraph_enum.value).filter(
-            #                 contract_types__id=type_object.id).first()
-            #             if media_last:
-            #                 data.append({
-            #                     "par": media_last.paragraph.paragraph,
-            #                     "type": media_last.contract_types.type,
-            #                     "period": f"{media_last.period_from.strftime('%d.%m.%Y')}-{media_last.period_to.strftime('%d.%m.%Y')}",
-            #                     "counterReading": str(media_last.counterReading),
-            #                     "measurement": str(media_last.measurementSystemNumber)
-            #                 })
-            #
-            #     measurementSystemNumberList.append({"unit_id": unit.id, "data": data})
-
-            counties = []
-            for item in items:
-                sum_value = item.sum
-                exist = False
-                for county in counties:
-                    if item.section.section == county['county']:
-                        county['sum'] += sum_value
-                        exist = True
-
-                if not exist:
-                    counties.append({'county': item.section.section, 'sum': sum_value})
-
-            context = {'form': form,
-                       "invoice": invoice,
-                       "items": items,
-                       'invoiceSlug': invoiceSlug,
-                       'counties_sum': counties,
-                       'edit_item': True
-                       # 'measurementData': measurementSystemNumberList
-                       }
-            return render(request, self.template_name, context)
-
-        except Exception as e:
-            return handle_exception(request, e, self.method)
-
-    def post(self, request, invoiceSlug, itemId):
-
-        try:
-            invoice = get_object_or_404(Invoice, slug=invoiceSlug)
-            item = get_object_or_404(InvoiceItems, id=itemId)
-
-            form = self.form_class(request.POST, instance=item)
-
-            if form.is_valid():
-                instance = form.save(commit=False)
-                instance.invoice_id = invoice
-                instance.author = request.user
-                form.save()
-
-                return redirect(reverse('invoices:addItems', kwargs={'invoiceSlug': invoice.slug}))
-
-            context = {'form': form, 
-                       'invoice': invoice, 
-                       'item_id': itemId}
-            return render(request, self.template_name, context)
-
-        except Exception as e:
-            return handle_exception(request, e, self.method)
-
-
-class DeleteInvoiceView(LoginRequiredMixin, View):
-    method = 'DeleteInvoiceView'
-
-    def get(self, request, invoiceSlug):
-        try:
-            invoice = get_object_or_404(Invoice, slug=invoiceSlug)
-            invoice.delete()
-            return redirect("main:invoiceSite")
-        except Exception as e:
-            return handle_exception(request, e, self.method)
-
-
-class DeleteInvoiceItemView(LoginRequiredMixin, View):
-    method = 'DeleteInvoiceItemView'
-
-    def get(self, request, invoiceSlug, item_id):
-        try:
-            item = get_object_or_404(InvoiceItems, pk=item_id)
-            item.delete()
-            return redirect(reverse("invoices:addItems", kwargs={"invoiceSlug": invoiceSlug}))
-        except Exception as e:
-            return handle_exception(request, e, self.method)
-
-
-class CreateCSVForItems(View):
+class CreateCSVForItems(LoginRequiredMixin, PermissionRequiredMixin, View):
+    permission_required = "invoices.view_invoice"
     method = 'CreateCSVForItems'
 
     def get(self, request, invoice_id):
         try:
             invoice = get_object_or_404(Invoice, pk=invoice_id)
-            # ---------------------------------------------
-            objectsForFile = []
-            for item in invoice.items.all():
-                sum_value = item.sum
-                exist = False
-                for row in objectsForFile:
-                    if item.unit.county_swop.name == row['county']:
-                        row['sum'] += sum_value
-                        exist = True
-                if not exist:
-                    objectsForFile.append(
-                        {'section': item.section.section, 'county': item.unit.county_swop.name, 'sum': item.sum})
-
-            # ---------------------------------------------
+            objectsForFile = invoice.items.values(
+                "section__section", county=F("unit__county_swop__name")
+            ).annotate(sum=Sum("sum")).order_by("section__section", "county")
 
             response = HttpResponse(content_type='text/csv')
-            response['Content-Disposition'] = f'attachment; filename="Podział fv:{invoice}.csv"'
+            response['Content-Disposition'] = f'attachment; filename="Podzial_{invoice.slug}.csv"'
             # Ustawienie kodowania utf-8
             response.write(u'\ufeff'.encode('utf8'))
 
@@ -324,32 +155,32 @@ class CreateCSVForItems(View):
             for row in objectsForFile:
                 strSum = str(row['sum'])
                 rowSum = strSum.replace('.', ',')
-                writer.writerow([row['section'], row['county'], rowSum])
+                writer.writerow([row['section__section'] or '—', row['county'], rowSum])
             return response
         except Exception as e:
             return handle_exception(request, e, self.method)
 
 
-class HandleRequestView(View):
-    method = 'HandleRequestView'
+class HandleRequestView(LoginRequiredMixin, PermissionRequiredMixin, View):
+    permission_required = "invoices.view_invoice"
 
     def get(self, request, invoiceSlug):
+        invoice = get_object_or_404(Invoice, slug=invoiceSlug)
+        params = request.GET
         try:
-            unit_id = request.GET.get('unit_id', '')
-            contractTypes_id = request.GET.get('contractTypes_id')
-            paragraph_id = request.GET.get('paragraph_id')
+            unit, contract, paragraph = (int(params[key]) for key in
+                                         ("unit_id", "contractTypes_id", "paragraph_id"))
+            exclude = int(params.get("exclude", 0))
+        except (ValueError, KeyError):
+            return JsonResponse({"error": "Niepoprawne parametry."}, status=400)
 
-            invoiceItem = InvoiceItems.objects.filter(unit=unit_id, contract_types=contractTypes_id,
-                                                      paragraph=paragraph_id).values('period_from', 'period_to',
-                                                                                     'counterReading',
-                                                                                     'consumption',
-                                                                                     'measurementSystemNumber').first()
-            if invoiceItem and all(invoiceItem.get(key) is not None for key in
-                                   ['period_from', 'period_to', 'counterReading', 'consumption',
-                                    'measurementSystemNumber']):
-                return JsonResponse(invoiceItem, status=200)
-            return JsonResponse({'period_from': None, 'period_to': None, 'counterReading': None, 'consumption': None,
-                                 'measurementSystemNumber': None}, status=200)
-        except Exception as e:
-            logger.error(f"Błąd podczas przetwarzania żądania: {e}")
-            return JsonResponse({'error': str(e)}, status=500)
+        history = InvoiceItems.objects.filter(
+            unit_id=unit, contract_types_id=contract, paragraph_id=paragraph,
+            invoice_id__date__lte=invoice.date,
+        )
+        if exclude:
+            current = get_object_or_404(invoice.items, pk=exclude)
+            history = history.exclude(pk=exclude).filter(period_to__lt=current.period_from)
+        fields = ("period_from", "period_to", "counterReading", "consumption", "measurementSystemNumber")
+        previous = history.order_by("-period_to", "-pk").values(*fields).first()
+        return JsonResponse(previous or dict.fromkeys(fields))

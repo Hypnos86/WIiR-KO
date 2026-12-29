@@ -2,7 +2,8 @@ from django.utils.text import slugify
 from django.db.models.signals import pre_save, post_save, post_delete
 from django.dispatch import receiver
 from invoices.models import Invoice, InvoiceItems, Paragraph, Group
-from units.models import County
+from django.db.models import Sum
+from django.utils import timezone
 
 
 @receiver(pre_save, sender=Invoice)
@@ -25,37 +26,16 @@ def createSlugParagraph(sender, instance, **kwargs):
 
 
 @receiver(post_save, sender=InvoiceItems)
-def sumInvoiceItems(sender, instance, **kwargs):
-    cost = []
-    items = InvoiceItems.objects.filter(invoice_id=instance.invoice_id)
+@receiver(post_delete, sender=InvoiceItems)
+def update_invoice_total(sender, instance, using, **kwargs):
+    invoice_pk = instance.invoice_id_id
+    items = sender.objects.using(using).filter(invoice_id=invoice_pk)
+    total = items.aggregate(total=Sum("sum", default=0))["total"]
+    Invoice.objects.using(using).filter(pk=invoice_pk).update(sum=total, change_date=timezone.now())
 
-    for item in items:
-        cost.append(item.sum)
-
-    invoice = Invoice.objects.get(pk=instance.invoice_id.id)
-    invoice.sum = sum(cost)
-    invoice.save()
-
-
-# @receiver(post_save, sender=InvoiceItems)
-# def addSectionToInvoiceItem(sender, instance, **kwargs):
-#     unit = instance.unit.county_swop.swop_id
-#     county = County.objects.filter(swop_id=unit).first()
-#
-#     if county:
-#         section = county.section.first()
-#         if section:
-#             instance.section = section
-#             instance.save()
 
 @receiver(pre_save, sender=InvoiceItems)
-def addSectionToInvoiceItem(sender, instance, **kwargs):
-    counties = County.objects.all()
-    unit = instance.unit.county_swop.swop_id
-    group = Group.objects.first()
-    instance.group = group
-    for county in counties:
-        if county.swop_id == unit:
-            section = county.section.all().first()
-            instance.section = section
-            break
+def assign_accounting_fields(sender, instance, **kwargs):
+    if not instance.group_id:
+        instance.group = Group.objects.get(group="6")
+    instance.section = instance.unit.county_swop.section.first()

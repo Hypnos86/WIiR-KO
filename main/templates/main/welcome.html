@@ -2,49 +2,33 @@
 {% load static %}
 {% block content %}
 
-<div {% if user.is_authenticated%} class="container pt-5" {% else %} class="container pt-2" {% endif %}>
-    <div class="text-center mb-4">
-        <span class="h3 font-weight-bold text-uppercase text-secondary">Karty Obiektów Wielkopolskiej Policji</span>
-    </div>
-    <div class="d-flex justify-content-around mb-3">
-        <div>
-            {% if user_has_perm_add_invoice %}
-            <a
-                class="btn-menu"
-                href="{% url 'invoices:newInvoice' %}"
-                data-toggle="info"
-                title="Nowa faktura"
-            >
-                <i class="bi bi-plus-circle custom-icon"></i>
-            </a>
-            {% endif %}
-        </div>
+<div class="container py-4">
+    <h1 class="h3 fw-bold text-center text-secondary mb-4">Karty Obiektów Wielkopolskiej Policji</h1>
+    {% if user_has_perm_add_invoice or user_has_perm_add_unit %}
+    <div class="d-flex flex-wrap justify-content-center gap-3 mb-4">
+        {% if user_has_perm_add_invoice %}
+        <a class="btn-menu" href="{% url 'invoices:newInvoice' %}"><i class="bi bi-plus-circle me-2"></i>Nowa faktura</a>
+        {% endif %}
         {% if user_has_perm_add_unit %}
-        <div>
-            <a
-                class="btn-menu"
-                href="{% url 'units:newUnit' %}"
-                data-toggle="info"
-                title="Nowa jednostka"
-            >
-                <i class="bi bi-building-add custom-icon"></i>
-            </a>
-        </div>
+        <a class="btn-menu" href="{% url 'units:newUnit' %}"><i class="bi bi-building-add me-2"></i>Nowa jednostka</a>
         {% endif %}
     </div>
-    <div class="row">
+    {% endif %}
+    <nav class="county-grid" aria-label="Karty jednostek powiatowych">
         {% for county in counties %}
-        <div class="col-lg-2 col-md-3 col-sm-4 my-3 text-center">
-            <a href="{% url 'main:unitCountyMain' county.slug %}" class="btn btn-main d-block shadow-sm">{{ county }}</a
-            >
-        </div>
+        <a href="{% url 'main:unitCountyMain' county.slug %}" class="btn btn-main shadow-sm">
+            <span>{{ county }}</span>
+            <span class="county-count">{{ county.unit_count }} <i class="bi bi-buildings" aria-hidden="true"></i><span class="visually-hidden"> obiektów</span></span>
+        </a>
+        {% empty %}
+        <p>Brak kart jednostek.</p>
         {% endfor %}
-    </div>
+    </nav>
 </div>
 
 {% if messages %}
 <div class="container text-center mt-4">
-    {% for message in messages %} {% if "error" in message.tags %}
+    {% for message in messages %} {% if "error" in message.tags and "login" not in message.tags %}
     <span id="logOut" class="log-out">{{ message }}</span>
     <script>
         showLogOutSnackbar();

@@ -1,0 +1,16 @@
+    <div class="cost-identity">
+      <div>
+        <h2 class="h6 fw-bold mb-1">{{ unit.type.type_full }}</h2>
+        <p class="text-secondary">{{ unit.address }}, {{ unit.zip_code }} {{ unit.city }}</p>
+      </div>
+      <div>
+        <p class="small text-secondary">Administrator</p>
+        <strong>{{ unit.manager }}</strong>
+      </div>
+      {% if unit.status %}
+      <span class="unit-state success bg-success-soft"><i class="bi bi-check-circle-fill"></i>Aktywny</span>
+      {% else %}
+      <span class="unit-state text-danger bg-danger-soft"><i class="bi bi-dash-circle"></i>Zdany</span>
+      {% endif %}
+    </div>
+    {% if unit.information %}<p class="px-3 pb-3 small">{{ unit.information }}</p>{% endif %}

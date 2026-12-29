@@ -133,3 +133,4 @@ dmypy.json
 *.env
 .vscode
 .sqlite3
+.collected-static/

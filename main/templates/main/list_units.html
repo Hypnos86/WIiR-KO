@@ -1,72 +1,63 @@
 {% extends 'base.html' %}
-{% load static %}
 {% block content %}
-  <div class="container pt-5">
-    {% if not user.is_authenticated and perms.units.view_unit%}
-      <div class="text-center mb-4">
-        <span class="h3 text-uppercase text-secondary">Karty Obiektów Wielkopolskiej Policji</span>
+<section class="container county-sheet py-4 py-md-5" aria-labelledby="county-name">
+  <header class="county-heading">
+    <div class="d-flex align-items-center gap-3">
+      <a class="btn-menu square-action" href="{% url 'main:welcome' %}" aria-label="Wróć do kart" title="Wróć do kart">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      </a>
+      <div>
+        <p class="sheet-label">Karta jednostki</p>
+        <h1 class="h3 fw-bold mb-0" id="county-name">{{ county }}</h1>
       </div>
-    {% endif %}
-    <div class="row mb-2">
-      <div class="col-4 col-sm-3 col-md-3 col-lg-2 align-self-center pr-0">
-        <a href="{% url 'main:welcome' %}" class="btn-menu"><span class="bi bi-arrow-90deg-left custom-icon"></span></a>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-main" href="{% url 'main:countyCostUnit' slugCounty year %}">
+        <i class="bi bi-bank me-2" aria-hidden="true"></i>Wydatki {{ year }}
+      </a>
+      {% if perms.invoices.add_invoice %}
+      <a class="btn-menu" href="{% url 'invoices:newInvoice' %}">
+        <i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Nowa faktura
+      </a>
+      {% endif %}
+    </div>
+  </header>
+  <div class="county-panel shadow-sm">
+    <div class="county-summary">
+      <h2 class="h6 fw-bold mb-0">Obiekty ({{ units|length }})</h2>
+      {% if user.is_authenticated %}
+      <div class="d-flex flex-wrap gap-3 small text-secondary">
+        <span>Aktywne <strong class="success">{{ activeUnits }}</strong></span>
+        <span>Archiwalne <strong>{{ archiveUnits }}</strong></span>
       </div>
-      <div class="col-4 col-sm-6 col-md-6 col-lg-8 d-flex align-items-center justify-content-center p-0 text-center">
-        <h5 class="h5 m-0 text-uppercase">{{ county }}</h5>
-      </div>
-      <div class="col-4 col-sm-3 col-md-3 col-lg-2 d-flex justify-content-end align-items-center">
-        <div class="mx-2">
-          <a class="btn-menu" href="{% url 'main:countyCostUnit' slugCounty year %}" data-toggle="info" title="Wydatki"><i class="bi bi-bank custom-icon"></i></a>
+      {% endif %}
+    </div>
+    {% for unit in units %}
+    <article class="county-entry">
+      <a class="county-link" href="{% url 'main:unit_details' unit.county_unit.slug unit.slug year %}">
+        <i class="bi bi-buildings-fill unit-symbol {% if unit.manager == 'Policja' %}manager-police-color{% else %}manager-other-color{% endif %}"
+           title="{{ unit.manager }}" aria-hidden="true"></i>
+        <div>
+          <h3 class="h6 fw-bold mb-1">{{ unit.type }}{% if unit.object_name %} · {{ unit.object_name }}{% endif %}</h3>
+          <p class="small text-secondary">{{ unit.address }}, {{ unit.zip_code }} {{ unit.city }}</p>
+          <p class="small text-secondary">Administrator · {{ unit.manager }}</p>
         </div>
-        {% if user.is_authenticated and user_belongs_to_admin_group %}
-          <div class="mx-2">
-            <a class="btn-menu" href="{% url 'invoices:newInvoice' %}" data-toggle="info" title="Nowa faktura"><i class="bi bi-plus-circle custom-icon"></i></a>
-          </div>
+        {% if unit.status %}
+        <span class="unit-state success bg-success-soft"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Aktywny</span>
+        {% else %}
+        <span class="unit-state text-danger bg-danger-soft"><i class="bi bi-dash-circle" aria-hidden="true"></i>Zdany</span>
         {% endif %}
-      </div>
-    </div>
-    {% if user.is_authenticated %}
-      <div class="d-flex justify-content-around mb-3">
-        <div>
-          <span>Aktywnych: {{ activeUnits }}</span>
-        </div>
-        <div>
-          <span>Zarchiwizowanych: {{ archiveUnits }}</span>
-        </div>
-      </div>
-    {% endif %}
-    <div class="d-flex justify-content-center">
-      <div class="list-group w-75">
-        {% for unit in units %}
-          <div class="list-group-item list-group-item-action d-flex justify-content-between">
-            <a class="text-secondary text-decoration-none list-group-item-action d-flex justify-content-between" href="{% url 'main:unit_details' unit.county_unit.slug unit.slug year %}">
-              <div class="d-flex justify-content-between w-100">
-                <span class="w-100">
-                  {{ unit.type }} {% if unit.object_name %}
-                    - {{ unit.object_name }}
-                  {% endif %}- {{ unit.address }}, {{ unit.zip_code }}
-                  {{ unit.city }}
-                </span>
-              </div>
-            </a>
-            <div class="d-flex justify-content-between align-items-center">
-              {% if unit.manager == 'Policja' %}
-                <i class="bi bi-buildings-fill manager-police-color mx-2 align-self-center" data-toggle="info" title="{{ unit.manager }}"></i>
-              {% else %}
-                <i class="bi bi-buildings-fill manager-other-color mx-2 align-self-center" data-toggle="info" title="{{ unit.manager }}"></i>
-              {% endif %}
-              {% if unit.status %}
-                <i class="bi bi-check-circle-fill success mx-2 align-self-center" data-toggle="info" title="Aktualny"></i>
-              {% else %}
-                <i class="bi bi-dash-circle text-danger mx-2 align-self-center" data-toggle="info" title="Zdany"></i>
-              {% endif %}
-              {% if user.is_authenticated and user_belongs_to_group %}
-                <a class="color-sea align-self-center" data-toggle="info" title="Edytuj" href="{% url 'units:editUnit' unit.slug %}"><i class="bi bi-pencil-square mx-2 align-self-center"></i></a>
-              {% endif %}
-            </div>
-          </div>
-        {% endfor %}
-      </div>
-    </div>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </a>
+      {% if perms.units.change_unit %}
+      <a class="btn-menu square-action me-3" title="Edytuj obiekt" aria-label="Edytuj {{ unit.unit_full_name }}" href="{% url 'units:editUnit' unit.slug %}">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+      </a>
+      {% endif %}
+    </article>
+    {% empty %}
+    <p class="py-5 text-secondary text-center">Brak obiektów na tej karcie.</p>
+    {% endfor %}
   </div>
+</section>
 {% endblock %}

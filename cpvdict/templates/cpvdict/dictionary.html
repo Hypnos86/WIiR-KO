@@ -1,74 +1,71 @@
-{% extends 'base.html' %}
-{% load static %}
-{%block title%} Słownik kodów CPV {%endblock%}
-{%block content%}
-<div class="container pt-5">
-    <div class="row">
-        <div class="text-center">
-            <h4 class="h5 m-0 font-weight-bold text-uppercase">Słownik kodów CPV</h4>
-        </div>
+{% extends "base.html" %}
+{% block content %}
+<section class="container report-page cpv-dictionary" aria-labelledby="cpv-title">
+  <header class="county-heading">
+    <div class="d-flex align-items-center gap-3">
+      <a class="btn-menu square-action" href="{% url 'main:genreMain' %}" aria-label="Wróć do klasyfikacji rodzajowej" title="Wróć do klasyfikacji rodzajowej">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      </a>
+      <div>
+        <p class="sheet-label">Klasyfikacja rodzajowa WIiR</p>
+        <h1 class="h3 fw-bold mb-0" id="cpv-title">Słownik kodów CPV</h1>
+      </div>
     </div>
-</div>
-<div class="container p-3">
-    <div class="row">
-        <div class="col-md-3 align-self-end">
-            <p class="m-1">Liczba kodów CPV: <span class="tag"> {{sumcpv}}</span></p>
-            {%if query%}
-            <p class="m-1">Znaleziono: <span class="tag">{{qsum}}</span> kodów CPV</span></p>
-            {%endif%}
-        </div>
-        <div class="col-md-6">
-            <section class="w-100 pb-4 d-flex justify-content-center align-items-center flex-column">
-                <div>
-                    <form method="get">
-                        <div class="input-group">
-                            <input name="q" id="q" type="text" class="form-control rounded" placeholder="szukaj kodu lub nazwy" aria-label="Search" aria-describedby="search-addon">
-                            <button type="submit" class="btn btn-outline-primary btn-search">{{query}}{{search}}</button>
-                        </div>
-                    </form>
-                </div>
-            </section>
-        </div>
+  </header>
+  <div class="report-panel">
+    <form method="get" class="report-filter cpv-filter" role="search">
+      <label for="cpv-query">Kod CPV lub nazwa
+        <input type="search" class="form-control" id="cpv-query" name="q" value="{{ q }}"
+               placeholder="Wpisz początek kodu lub fragment nazwy">
+      </label>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-main"><i class="bi bi-search me-2" aria-hidden="true"></i>Szukaj</button>
+        {% if q %}<a class="btn-menu" href="{% url 'cpvdict:cpvDictionary' %}">Wyczyść</a>{% endif %}
+      </div>
+    </form>
+    <div class="unit-counts report-totals" role="status">
+      <strong>Kody w słowniku · {{ total }}</strong>
+      {% if q %}<span>Wyniki wyszukiwania <b>{{ cpvs.paginator.count }}</b></span>{% endif %}
     </div>
-</div>
-<div class="container">
-    {%if query%}
-    <table class="table table-hover my-table">
+    {% if cpvs %}
+    <div class="register-scroll" role="region" aria-label="Lista kodów CPV" tabindex="0">
+      <table class="report-table cpv-table">
         <thead>
-            <tr class="my-table-tr text-center">
-                <th valign="middle" width="50" scope="col">L.p.</th>
-                <th valign="middle" width="150" scope="col">Kod CPV</th>
-                <th valign="middle" width="500" scope="col">Nazwa</th>
-            </tr>
+          <tr><th scope="col">Lp.</th><th scope="col">Kod CPV</th><th scope="col">Nazwa</th></tr>
         </thead>
         <tbody>
-            {%for cpv in cpvs %}
-            {%if cpv.no_cpv|slice:":2" == "45" %}
-            <tr class="my-table-tr table-secondary">
-                <td class="text-center" scope="row" valign="middle" align="center"></td>
-                <td scope="row" valign="middle" align="center">{{cpv.no_cpv}}</td>
-                <td><span>{{cpv.name}}</span></td>
-            </tr>
-            {%else%}
-            <tr class="my-table-tr">
-                <td class="text-center" valign="middle" scope="row"></td>
-                <td scope="row" valign="middle" align="center">{{cpv.no_cpv}}</td>
-                <td valign="middle">
-                    <span>{{cpv.name}}</span>
-                </td>
-            </tr>
-            {%endif%}
+          {% for cpv in cpvs %}
+          <tr{% if cpv.no_cpv|slice:":2" == "45" %} class="cpv-45"{% endif %}>
+            <td>{{ cpvs.start_index|add:forloop.counter0 }}</td>
+            <th scope="row"><span>{{ cpv.no_cpv }}</span></th>
+            <td>{{ cpv.name }}</td>
+          </tr>
+          {% endfor %}
         </tbody>
-        <tfoot>
-            <tr>
-                <th colspan="3">Wydział Inwestycji i Remontów KWP w Poznaniu</th>
-            </tr>
-        </tfoot>
-    </table>
-    {%empty%}
-            <h5 class="text-center text-danger">Nie znaleziono w bazie</h5>
-            {%endfor%}
-    {%endif%}
-</div>
-{%endblock%}
-
+      </table>
+    </div>
+    {% if cpvs.has_other_pages %}
+    <nav class="unit-pages" aria-label="Strony słownika CPV">
+      <span>{{ cpvs.start_index }}–{{ cpvs.end_index }} z {{ cpvs.paginator.count }}</span>
+      {% if cpvs.has_previous %}<a class="btn-menu" href="{% querystring page=cpvs.previous_page_number %}">Poprzednia</a>{% endif %}
+      <span>Strona {{ cpvs.number }} z {{ cpvs.paginator.num_pages }}</span>
+      {% if cpvs.has_next %}<a class="btn-menu" href="{% querystring page=cpvs.next_page_number %}">Następna</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="report-empty">
+      {% if total %}
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <h2 class="h5 fw-bold">Nie znaleziono kodów CPV</h2>
+      <p>Spróbuj wpisać krótszy fragment nazwy lub początek kodu.</p>
+      <a class="btn-menu mt-3" href="{% url 'cpvdict:cpvDictionary' %}">Pokaż wszystkie kody</a>
+      {% else %}
+      <i class="bi bi-journal-text" aria-hidden="true"></i>
+      <h2 class="h5 fw-bold">Słownik CPV jest pusty</h2>
+      <p>Po dodaniu kodów pojawią się tutaj ich numery i nazwy.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

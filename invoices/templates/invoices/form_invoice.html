@@ -1,146 +1,50 @@
-{% extends 'base.html' %}
-{% load static %}
+{% extends "base.html" %}
 {% load bootstrap %}
-{% block title %}
-{% if new %}
-Nowa faktura
-{% else %}
-Dokument
-{% endif %}
-{% endblock %}
 {% block content %}
-{% if user.is_authenticated and perms.invoices.view_invoice %}
-<div class="container pt-5">
-    <div class="row mb-4">
-        <div class="col-sm-1 col-md-1 col-lg-2 d-flex align-items-center">
-            {% if new %}
-            <a href="{% url 'main:welcome' %}" class="btn-menu">
-                <span class="bi bi-arrow-90deg-left custom-icon"></span>
-            </a>
-            {% else %}
-            <a href="{% url 'main:invoiceSite' %}" class="btn-menu">
-                <span class="bi bi-arrow-90deg-left custom-icon"></span>
-            </a>
-            {% endif %}
-        </div>
-        <div class="col-sm-10 col-md-10 col-lg-8">
-            <div class="text-center">
-                <h5 class="h5 m-0 font-weight-bold text-uppercase">
-                    {% if new %}
-                    Nowa faktura
-                    {% else %}
-                    Faktura: {{ invoice }}
-                    {% endif %}
-                </h5>
-            </div>
-        </div>
-    </div>
-    <div>
-        <form method="POST">
-            {% csrf_token %}
-            <div class="row mb-3 d-flex justify-content-center">
-                <div class="col-md-4 col-lg-4 mb-3">
-                    <span>{{ form.no_invoice|bootstrap }}</span>
-                </div>
-                <div class="col-md-4 col-lg-2 mb-3">
-                    {% if new %}
-                    <div class="form-group">
-                        <label class="control-label" for="id_doc_types">Rodzaj dokumentu</label>
-                        <div class="">
-                            <select name="doc_types" class="form-control" required="" id="id_doc_types">
-                                {% for doc in doc_types %}
-                                <option value="{{ doc.id }}">{{ doc }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                    </div>
-                    {% else %}
-                    {{ form.doc_types|bootstrap }}
-                    {% endif %}
-                </div>
-            </div>
-            <div class="row mb-3 d-flex justify-content-center">
-                <div class="col-md-4 col-lg-2 mb-3">
-                    <span>{{ form.date_receipt|bootstrap }}</span>
-                </div>
-                <div class="col-md-4 col-lg-2 mb-3">
-                    <span>{{ form.date|bootstrap }}</span>
-                </div>
-                <div class="col-md-4 col-lg-2 mb-3">
-                    <span>{{ form.date_of_payment|bootstrap }}</span>
-                </div>
-            </div>
-            <div class="row mb-3 d-flex justify-content-center hidden">
-                <div class="col-md-4 col-lg-2 mb-3">
-                    <div class="form-group">
-                        <label class="control-label" for="id_sum">Kwota brutto [zł]</label>
-                        <div>
-                            <input type="number" name="sum" step="0.01" class="form-control" id="id_sum" readonly
-                                   value="{{ invoice.sum }}"/>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="row mb-3 d-flex justify-content-center">
-                <div class="col-md-12 col-lg-6 mb-3">
-                    <span>{{ form.information|bootstrap }}</span>
-                </div>
-            </div>
-            <div class="row d-flex justify-content-center">
-                <div class="col-md-12 col-lg-6 mb-3 d-flex justify-content-between">
-                    {% if new and perms.invoices.add_invoice %}
-                    <button type="submit" class="btn btn-main d-inline" >
-                        <span class="bi bi-arrow-return-right"> Zapisz</span>
-                    </button>
-                    {% endif %}
-                    {% if not new and perms.invoices.add_invoice %}
-                    <button id="editButton" type="button" class="btn btn-main d-inline" >
-                        <span class="bi bi-pencil-square"> Edytuj</span>
-                    </button>
-
-                    <button id="submitButton" type="submit" class="btn btn-main d-inline">
-                        <span class="bi bi-arrow-return-right"> Zapisz</span>
-                    </button>
-                    {% endif %}
-                    {% if not new and perms.invoices.view_invoice%}
-                    <button type="button" onclick="location.href='{% url 'invoices:addItems' invoice.slug %}'"
-                            class="btn btn-main d-inline">
-                        <span class="bi bi-card-list"> Elementy</span>
-                    </button>
-                    {% endif %}
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-<script>
-    {% if not new %}
-    const $inputs = document.querySelectorAll('input');
-    $inputs.forEach(input => {input.setAttribute('readonly', true)});
-
-    const $select = document.getElementById('id_doc_types');
-    $select.setAttribute('readonly', true);
-
-    const $text = document.getElementById('id_information');
-    $text.setAttribute('readonly', true);
-
-    const $submitButton = document.getElementById('submitButton');
-    $submitButton.style.visibility = 'hidden';
-
-    function editingForm(){
-        const $editButton = document.getElementById('editButton');
-        $editButton.addEventListener('click', ()=>{
-        $editButton.style.visibility = 'hidden';
-        $editButton.style.position = 'absolute';
-        $inputs.forEach(input => {input.removeAttribute('readonly')});
-        $select.removeAttribute('readonly');
-        $text.removeAttribute('readonly');
-        $submitButton.style.visibility = 'visible';
-        })
-    }
-
-    editingForm();
+<section class="container-fluid report-page report-wide invoice-sheet">
+  {% include "invoices/invoice_header.html" %}
+  <section class="cost-group shadow-sm">
+    <header>
+      <h2 class="h5 fw-bold m-0">{% if new %}Dane dokumentu{% elif form %}Edycja dokumentu{% else %}Szczegóły dokumentu{% endif %}</h2>
+      {% if not form and perms.invoices.change_invoice %}
+      <a href="?edit=1" class="btn-menu"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Edytuj</a>
+      {% endif %}
+    </header>
+    {% if form %}
+    <form method="post" class="billing-form">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="bill-grid">
+        <div class="bill-two">{{ form.no_invoice|bootstrap }}</div>
+        <div>{{ form.doc_types|bootstrap }}</div>
+        <div>{{ form.date|bootstrap }}</div>
+        <div>{{ form.date_receipt|bootstrap }}</div>
+        <div>{{ form.date_of_payment|bootstrap }}</div>
+        <div class="bill-full">{{ form.information|bootstrap }}</div>
+      </div>
+      <p class="small text-secondary mt-3">Kwota brutto jest obliczana z pozycji dokumentu.</p>
+      <div class="bill-buttons">
+        {% if new %}
+        <a class="btn-menu" href="{% if perms.invoices.view_invoice %}{% url 'main:invoiceSite' %}{% else %}{% url 'main:welcome' %}{% endif %}">Anuluj</a>
+        <button class="btn btn-main" type="submit">Zapisz i przejdź do pozycji <i class="bi bi-arrow-right ms-1"></i></button>
+        {% else %}
+        <a class="btn-menu" href="{% url 'invoices:editInvoice' invoice.slug %}">Anuluj</a>
+        <button class="btn btn-main" type="submit"><i class="bi bi-check-lg me-2"></i>Zapisz zmiany</button>
+        {% endif %}
+      </div>
+    </form>
+    {% else %}
+    <dl class="bill-facts">
+      <div><dt>Numer dokumentu</dt><dd>{{ invoice.no_invoice }}</dd></div>
+      <div><dt>Rodzaj dokumentu</dt><dd>{{ invoice.doc_types }}</dd></div>
+      <div><dt>Wprowadzono</dt><dd>{{ invoice.creation_date|date:"d.m.Y · H:i" }}</dd></div>
+      <div class="bill-full"><dt>Informacje</dt><dd>{{ invoice.information|default:"Brak dodatkowych informacji."|linebreaksbr }}</dd></div>
+    </dl>
+    <footer>
+      <p class="cost-updated"><i class="bi bi-clock-history"></i> Ostatnia aktualizacja: <time datetime="{{ invoice.change_date|date:'c' }}">{{ invoice.change_date|date:"d.m.Y · H:i" }}</time></p>
+      <a href="{% url 'invoices:addItems' invoice.slug %}">Przejdź do pozycji <i class="bi bi-arrow-right ms-1"></i></a>
+    </footer>
     {% endif %}
-</script>
-{% endif %}
+  </section>
+</section>
 {% endblock %}

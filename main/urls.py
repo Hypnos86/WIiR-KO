@@ -1,10 +1,11 @@
+from main.reports import UnitsView, CreateCSVForUnit, TrezorViews, CreateCSVForTrezor, StatisticsView
 from django.urls import path
-from main.views import WelcomeView, HelpModalView, UnitsListMainView, CostListMainView, LoginView, UnitsView, \
-     InvoiceInfoView, StatisticsView, UsersSiteView, ArchiveYearCostListView, InvoicesListView, CostsDetailsListView, \
+from main.views import WelcomeView, HelpModalView, UnitsListMainView, CostListMainView, LoginView, \
+     InvoiceInfoView, UsersSiteView, ArchiveYearCostListView, InvoicesListView, CostsDetailsListView, \
      ArchiveYearUnitCostListView, ParagraphModalView, ParagraphCostListView, UnitDetailsView, MediaInfoUnitView, \
-     CountyCostUnitListView, TrezorViews, ArchiveYearStatisticView, StatisticsYearView, CreateCSVForCountySum, \
-     CreateCSVForCountyYearSum, MediaInfoCountyView, MediaInfoAllCountyView, ArchiveYearUnitMainView, CreateCSVForUnit, \
-     CreateCSVForTrezor, CreateCSVForCountyUnit, CreateGraphView, TypeUnitsListView, CreateCSVForCostListUnitDetails
+     CountyCostUnitListView, ArchiveYearStatisticView, \
+     MediaInfoCountyView, MediaInfoAllCountyView, ArchiveYearUnitMainView, \
+     CreateCSVForCountyUnit, CreateGraphView, CreateCSVForCostListUnitDetails
 from cpvdict.views import GenreMainView
 
 app_name = 'main'
@@ -39,7 +40,7 @@ urlpatterns = [
 
      # Nagłówek menu
      # Statystyki
-     path('statistics/<int:year>/', StatisticsYearView.as_view(), name='statisticYear'),
+     path('statistics/<int:year>/', StatisticsView.as_view(), name='statisticYear'),
      path('statistics/', StatisticsView.as_view(), name='statisticsSite'),
 
      # Faktury
@@ -50,14 +51,14 @@ urlpatterns = [
      path('invoices/paragraph/<slug:paragraphSlug>/', ParagraphCostListView.as_view(), name='paragraphCostList'),
      # Jednostki
      path('units/', UnitsView.as_view(), name='unitsSite'),
-     path('units/<slug:type_units>/', TypeUnitsListView.as_view(), name='typeUnitsList'),
+     path('units/<slug:type_units>/', UnitsView.as_view(), name='typeUnitsList'),
      # Uzytkownicy
      path('users/', UsersSiteView.as_view(), name='usersSite'),
      # Rodzajowość
      path('genre/', GenreMainView.as_view() ,name='genreMain'),
      # Tworzenie plików CSV
-     path('csvForCountySum/', CreateCSVForCountySum.as_view(), name='csvForCountySumCurrentYear'),
-     path('csvForCountyYearSum/<int:year>', CreateCSVForCountyYearSum.as_view(), name='csvForCountyYearSum'),
+     path('csvForCountySum/', StatisticsView.as_view(export=True), name='csvForCountySumCurrentYear'),
+     path('csvForCountyYearSum/<int:year>', StatisticsView.as_view(export=True), name='csvForCountyYearSum'),
      path('csvForCountyYearSum/<slug:countyCardSlug>/<int:year>', CreateCSVForCountyUnit.as_view(),
           name='csvForCountyUnit'),
      path('csvForUnit', CreateCSVForUnit.as_view(), name='csvForUnit'),

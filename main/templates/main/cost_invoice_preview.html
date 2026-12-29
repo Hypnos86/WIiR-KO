@@ -1,0 +1,17 @@
+<div class="modal fade" id="invoiceInfoModal" tabindex="-1" aria-label="Podgląd dokumentu">
+  <div class="modal-dialog modal-xl"><div class="modal-content"></div></div>
+</div>
+<script>
+  const previewDialog = document.getElementById("invoiceInfoModal");
+  let pendingPreview;
+  previewDialog.addEventListener("show.bs.modal", event => {
+    const content = previewDialog.querySelector(".modal-content");
+    content.innerHTML = '<p class="p-4" role="status">Wczytywanie dokumentu…</p>';
+    pendingPreview = $.get(event.relatedTarget.dataset.url)
+      .done(html => { content.innerHTML = html; })
+      .fail((_, status) => {
+        if (status !== "abort") content.innerHTML = '<p class="p-4" role="alert">Nie udało się wczytać dokumentu.</p><button class="btn btn-main m-3" data-bs-dismiss="modal">Zamknij</button>';
+      });
+  });
+  previewDialog.addEventListener("hide.bs.modal", () => pendingPreview?.abort());
+</script>

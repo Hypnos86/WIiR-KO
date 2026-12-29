@@ -1,160 +1,70 @@
-{% extends 'base.html' %}
-{% load humanize %} {% block content %}
-{% if user.is_authenticated and perms.invoices.add_invoice %}
-<div class="container pt-5">
-    <div class="row mb-1">
-        <div class="col-sm-1 col-md-1 col-lg-2 d-flex align-items-center">
-            <a href="{% url 'main:welcome' %}" class="btn-menu">
-                <span class="bi bi-arrow-90deg-left custom-icon"></span>
-            </a>
-        </div>
-        <div class="col-sm-10 col-md-10 col-lg-8">
-            <div class="text-center">
-                <h5 class="h5 m-0 text-uppercase text-secondary">Trezor</h5>
-            </div>
-        </div>
-        <div class="col-sm-10 col-md-10 col-lg-2 d-flex align-items-center justify-content-end">
-            <div class="mx-2">
-                {% if query %}
-                <button
-                        class="btn-menu"
-                        onclick="generateTrezorCSV(this)"
-                        data-url="{% url 'main:csvForTrezor' %}"
-                        data-toggle="info"
-                        title="Zapisz">
-                    <span class="bi bi-download custom-icon"></span>
-                </button>
-                {% endif %}
-            </div>
-        </div>
+{% extends "base.html" %}
+{% block content %}
+<section class="container report-page trezor-page">
+  <header class="county-heading">
+    <div class="d-flex align-items-center gap-3">
+      <a class="btn-menu square-action" href="{% url 'main:welcome' %}" aria-label="Wróć do kart"><i class="bi bi-arrow-left"></i></a>
+      <div>
+        <p class="sheet-label">Trezor</p>
+        <h1 class="h3 fw-bold mb-0">Weryfikacja zapotrzebowania</h1>
+      </div>
     </div>
-    <div class="text-center">
-        <h5>Weryfikacja<span class="info-color">{{year}}</span>roku</h5>
+    {% if report.count %}
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn-menu" href="{% url 'main:csvForTrezor' %}?from={{ date_from }}&amp;to={{ date_to }}&amp;mode=daily"><i class="bi bi-download me-2"></i>CSV dzienny</a>
+      <a class="btn-menu" href="{% url 'main:csvForTrezor' %}?from={{ date_from }}&amp;to={{ date_to }}&amp;mode=documents"><i class="bi bi-download me-2"></i>CSV dokumentów</a>
     </div>
-    <div class="d-flex justify-content-center my-5">
-        <form class="row col-md-6">
-            <div class="col-md-5">
-                <div>
-                    <label class="control-label" for="date_from">Data płatności od</label>
-                    <div>
-                        <input
-                                type="date"
-                                name="from"
-                                class="form-control"
-                                id="date_from"
-                                value="{{date_from}}"
-                        />
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-5">
-                <div>
-                    <label class="control-label" for="date_to">Data płatności do</label>
-                    <div>
-                        <input
-                                type="date"
-                                name="to"
-                                class="form-control"
-                                id="date_to"
-                                value="{{date_to}}"
-                        />
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2 d-flex align-items-end">
-                <button
-                        id="searchButton"
-                        style="{% if query %} display:none; {% endif %}"
-                        type="submit"
-                        class="btn btn-outline-primary btn-search">
-                    Szukaj
-                </button>
-                <button
-                        id="cleanButton"
-                        style="{% if not query %} display:none; {% endif %}"
-                        type="submit"
-                        class="btn btn-outline-primary btn-search"
-                        onclick="cleanSearch()">
-                    Wyczyść
-                </button>
-            </div>
-        </form>
+    {% endif %}
+  </header>
+  <div class="report-panel">
+    <form method="get" class="report-filter date-filter">
+      <label>Termin płatności od<input class="form-control" type="date" name="from" value="{{ date_from }}" required></label>
+      <label>Do<input class="form-control" type="date" name="to" value="{{ date_to }}" required></label>
+      <button class="btn btn-main" type="submit">Pokaż zestawienie</button>
+    </form>
+    <div class="date-shortcuts">
+      {% for label, first, last in shortcuts %}
+      <a {% if first == start and last == end %}aria-current="true"{% endif %} href="?from={{ first|date:'Y-m-d' }}&amp;to={{ last|date:'Y-m-d' }}">{{ label }}</a>
+      {% endfor %}
     </div>
-    {{suma}}
-    <div class="row">
-        {% if query %}
-        <div class="container col-md-8">
-            {%if date_from_obj and date_to_obj%}
-            <h4 class="mb-4 text-center">
-                Zakres weryfikacji: {{date_from_obj|date:'d.m.Y'}} r. -
-                {{date_to_obj|date:'d.m.Y'}} r.
-            </h4>
-            {%endif%}
-            <div class="d-flex justify-content-around">
-                <div>
-                    <span>Liczba faktur: </span>
-                    <span>{%if query%}
-                    {{invoices_sum}}
-                    {%else%}
-                    {{invoices_sum}}
-                    {%endif%}
-                    </span>
-                </div>
-                <div>
-                    <h5>
-                        Suma wydatków wymagalnych:
-                        <span>{{verification_all|intcomma}} zł.</span>
-                    </h5>
-                </div>
-            </div>
-            <div>
-                {% regroup invoices by date_of_payment as list_payment %}
-                {% for lista in list_payment %}
-                {% for key, value in day_sum.items %} {% if key == lista.grouper and value > 0 %}
-                <div class="col-12 mt-4 mb-1 d-flex justify-content-between">
-                    <strong>Płatności na {{lista.grouper}}&nbsp;r.
-                        {%if lista.list.sum%} - {{lista.list.sum}}&nbsp;zł.
-                        {%else%} - {{value|intcomma}}&nbsp;zł.
-                        {%endif%}
-                    </strong>
-                    <div>
-                        <span class="badge text-white info badge-pill my-badge-pill">{{lista.list|length}}</span>
-                    </div>
-                </div>
-                {% endif %}
-                {% endfor %}
-                <ul class="list-group">
-                    {% for invoice in lista.list %}
-                    <li class="list-group-item list-group-item-action list-group-item-light">
-                        {{invoice.no_invoice}} z dnia {{invoice.date}} r. - wartość:
-                        {%if invoice.sum%}
-                        {{invoice.sum|intcomma}} zł.
-                        {%else%}
-                        {{invoice.sum|default_if_none:'0 zł.'}}
-                        {%endif%}
-                    </li>
-                    {% endfor %}
-                </ul>
-                {% endfor %}
-            </div>
-            {% endif %}
+    {% if error %}
+    <p class="alert alert-danger mx-3" role="alert">{{ error }}</p>
+    {% else %}
+    <div class="payment-summary">
+      <div><p>Kwota za okres {{ start|date:"d.m.Y" }} – {{ end|date:"d.m.Y" }}</p>
+        <strong>{{ report.total|floatformat:"2g" }} zł</strong>
+      </div>
+      <div><p>Dokumenty</p><strong>{{ report.count }}</strong></div>
+      <div><p>Dni z terminem płatności</p><strong>{{ report.days|length }}</strong></div>
+    </div>
+    <p class="small text-secondary px-3 py-2">Zestawienie według terminów płatności w WIiR-KO. Nie potwierdza wykonania przelewów.</p>
+    {% if report.missing %}
+    <p class="alert alert-warning mx-3" role="status">Dokumenty bez kwoty: {{ report.missing }}. Suma obejmuje tylko znane kwoty.</p>
+    {% endif %}
+    {% for day in report.days %}
+    <details class="payment-day" {% if report.days|length == 1 %}open{% endif %}>
+      <summary>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <span>{{ day.date|date:"d.m.Y" }} <small>{{ day.date|date:"l" }}</small></span>
+        <span class="day-count">Dokumenty · {{ day.documents|length }}</span>
+        <strong>{{ day.total|floatformat:"2g" }} zł</strong>
+      </summary>
+      {% for doc in day.documents %}
+      <div class="payment-line">
+        <div>
+          {% if perms.invoices.view_invoice %}
+          <a href="{% url 'invoices:editInvoice' doc.slug %}">{{ doc.no_invoice }}</a>
+          {% else %}<strong>{{ doc.no_invoice }}</strong>{% endif %}
+          <p class="small text-secondary">{{ doc.doc_types }} · wystawiono {{ doc.date|date:"d.m.Y" }}</p>
         </div>
-    </div>
-</div>
-<script>
-    function cleanSearch() {
-      $("#q").val("");
-      $("#date_from").val("");
-      $("#date_to").val("");
-      $("form").submit();
-    }
-    function generateTrezorCSV(button) {
-      var url = $(button).data("url");
-      var from = $("#date_from").val();
-      var to = $("#date_to").val();
-      var urlParams = "?from=" + from + "&" + "to=" + to;
-      window.open(url + urlParams, "_blank").focus();
-    }
-</script>
-{% endif %}
+        <span>{% if doc.sum == None %}Brak kwoty{% else %}{{ doc.sum|floatformat:"2g" }} zł{% endif %}</span>
+      </div>
+      {% endfor %}
+    </details>
+    {% empty %}
+    <p class="report-empty">W tym okresie nie ma dokumentów z terminem płatności.</p>
+    {% endfor %}
+    {% endif %}
+  </div>
+</section>
 {% endblock %}

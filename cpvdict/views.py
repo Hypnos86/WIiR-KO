@@ -1,6 +1,7 @@
 import datetime
 import logging
-from django.db.models import Case, When, Value, IntegerField
+from django.core.paginator import Paginator
+from django.db.models import Case, When, Value, IntegerField, Q
 from django.db.models.functions import Substr, Cast
 from django.shortcuts import render
 from django.views import View
@@ -50,27 +51,15 @@ class GenreMainView( View):
         except Exception as e:
             return handle_exception(request, e,self.method)
 
+
 class CpvDictionaryView(View):
-    template = "cpvdict/dictionary.html"
-    method = "CpvDictionaryView"
-
     def get(self, request):
-        try:
-            cpvs = Typecpv.objects.all()
-            query = "Wyczyść"
-            search = "Szukaj"
-            sumcpv = len(cpvs)
-            q = request.GET.get("q")
-
-            if q:
-                cpvs = cpvs.filter(no_cpv__startswith=q) | cpvs.filter(name__icontains=q)
-                qsum = len(cpvs)
-                context = {'cpvs': cpvs, 'sumcpv': sumcpv, 'query': query, 'qsum': qsum, "q": q}
-                return render(request, self.template, context)
-            else:
-                context = {'cpvs': cpvs, 'sumcpv': sumcpv, 'search': search}
-                return render(request, self.template, context)
-        except Exception as e:
-            return handle_exception(request, e,self.method)
-
-
+        query = request.GET.get("q", "").strip()
+        codes = Typecpv.objects.order_by("no_cpv", "pk")
+        if query:
+            codes = codes.filter(Q(no_cpv__startswith=query) | Q(name__icontains=query))
+        page = Paginator(codes, 50).get_page(request.GET.get("page"))
+        return render(request, "cpvdict/dictionary.html", {
+            "cpvs": page, "q": query,
+            "total": Typecpv.objects.count() if query else page.paginator.count,
+        })

@@ -1,163 +1,98 @@
-{% extends 'base.html' %}
-{% load static %}
-{% load humanize %}
+{% extends "base.html" %}
 {% block content %}
-{% if user.is_authenticated and perms.invoices.view_invoice %}
-<div class="container pt-5">
-    <div class="row mb-2">
-        <div class="col-sm-1 col-md-1 col-lg-2 d-flex align-items-center">
-            <a href="{% url 'main:welcome' %}" class="btn-menu">
-                <span class="bi bi-arrow-90deg-left custom-icon"></span>
-            </a>
-        </div>
-        <div class="col-sm-10 col-md-10 col-lg-8">
-            <div class="text-center">
-                <h5 class="h5 m-0 text-uppercase text-secondary">Statystyki</h5>
-            </div>
-        </div>
-        <div
-                class="col-sm-10 col-md-10 col-lg-2 d-flex align-items-center justify-content-end"
-        >
-            <div class="mx-2">
-                <button
-                        class="btn-menu"
-                        data-url="{% url 'main:archiveYearsStatistic'%}"
-                        onclick="openArchiveModal(this)"
-                        data-toggle="info"
-                        title="Archiwum wydatku"
-                >
-                    <i class="bi bi-archive-fill custom-icon"></i>
-                </button>
-            </div>
-            <div class="mx-2">
-                <button
-                        class="btn-menu"
-                        data-url="{% url 'main:mediaInfoAllCountyModal' year %}"
-                        data-toggle="info"
-                        title="Media"
-                        onclick="openMediaModal(this)"
-                >
-                    <span class="bi bi-calculator-fill custom-icon"></span>
-                </button>
-            </div>
-            <div class="mx-2">
-                {% if statisticsSite %}
-                <a class="btn-menu"
-                    href="{% url 'main:csvForCountySumCurrentYear' %}"
-                    data-toggle="info"
-                    title="Zapisz"
-                >
-                    <span class="bi bi-download custom-icon"></span>
-                </a>
-                {% endif %} {% if statisticYear %}
-                <a class="btn-menu"
-                    href="{% url 'main:csvForCountyYearSum' year %}"
-                    data-toggle="info"
-                    title="Zapisz"
-                >
-                    <span class="bi bi-download custom-icon"></span>
-                </a>
-                {% endif %}
-            </div>
-        </div>
+<section class="container-fluid report-page report-wide annual-stats">
+  <header class="county-heading">
+    <div class="d-flex align-items-center gap-3">
+      <a class="btn-menu square-action" href="{% url 'main:welcome' %}" aria-label="Wróć do kart"><i class="bi bi-arrow-left"></i></a>
+      <div>
+        <p class="sheet-label">Statystyki · Grupa 6</p>
+        <h1 class="h3 fw-bold mb-0">Wydatki jednostek</h1>
+      </div>
     </div>
-    <div class="text-center text-uppercase my-2">
-        <h6>Wydatki poniesione w <span class="info-color">{{year}}</span> roku</h6>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn-menu" type="button" data-url="{% url 'main:mediaInfoAllCountyModal' year %}" onclick="openMediaModal(this)">
+        <i class="bi bi-calculator me-2"></i>Zużycie mediów {{ year }}
+      </button>
+      <a class="btn btn-main" href="{% url 'main:csvForCountyYearSum' year %}?paragraph={{ code|urlencode }}&amp;posted={{ posted|yesno:'1,0' }}">
+        <i class="bi bi-download me-2"></i>Eksport CSV
+      </a>
     </div>
-</div>
-<div class="mx-3">
-    <table class="table table-striped table-hover table-caption mb-5 font-size">
-        <caption class="title-caption py-3">
-            <h6 class="bold">{{title}}</h6>
-        </caption>
-        <thead class="table-dark table-header">
-        <tr class="text-center">
-            <th align="center" valign="bottom" width="auto" scope="col">
-                Jednostka
-            </th>
-            {% for paragraph in paragraphs%}
-            <th align="center"
-                valign="middle"
-                width="auto"
-                scope="col"
-                data-toggle="info"
-                title="{{paragraph.name}}"
-            >
-                {% if perms.invoices.add_invoice %}
-                <a class="link-light text-decoration-none"
-                    href="{% url 'main:createGraph' year paragraph.paragraph %}"
-                >§ {{paragraph.paragraph}}
-                </a>
-                {%else %}
-                    § {{paragraph.paragraph}} 
-                {% endif %}
+  </header>
+  <div class="report-panel">
+    <nav class="date-shortcuts pt-3 pb-0" aria-label="Rok terminu płatności">
+      <strong>Rok płatności</strong>
+      {% for option in years %}
+      <a href="{% url 'main:statisticYear' option %}?paragraph={{ code|urlencode }}&amp;posted={{ posted|yesno:'1,0' }}" {% if option == year %}aria-current="true"{% endif %}>{{ option }}</a>
+      {% endfor %}
+    </nav>
+    <form method="get" class="report-filter stats-filter">
+      <label>Paragraf
+        <select class="form-select" name="paragraph">
+          <option value="">Wszystkie paragrafy</option>
+          {% for p in all_paragraphs %}
+          <option value="{{ p.paragraph }}" {% if code == p.paragraph %}selected{% endif %}>§ {{ p.paragraph }} · {{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="report-check"><input class="form-check-input" type="checkbox" name="posted" value="1" {% if posted %}checked{% endif %}> Ukryj puste wiersze i kolumny</label>
+      <div class="d-flex gap-2">
+        <button class="btn btn-main" type="submit">Zastosuj</button>
+        <a class="btn-menu" href="{% url 'main:statisticYear' year %}">Wyczyść</a>
+      </div>
+    </form>
+    <div class="unit-counts report-totals">
+      <strong>Razem za {{ year }} rok · {{ report.total|floatformat:"2g" }} zł</strong>
+      <span>Jednostki z pozycjami <b>{{ report.booked_count }}</b></span>
+      <span>Kwoty w zł według terminów płatności</span>
+    </div>
+    {% if report.rows and report.paragraphs %}
+    <p class="chart-hint"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Kliknij paragraf, aby pobrać wykres PNG za {{ year }} rok.</p>
+    <div class="register-scroll annual-scroll" role="region" aria-label="Wydatki według jednostek SWOP i paragrafów" tabindex="0">
+      <table class="report-table annual-table">
+        <thead>
+          <tr>
+            <th scope="col">Jednostka SWOP</th>
+            <th scope="col">Razem</th>
+            {% for p in report.paragraphs %}
+            <th scope="col" title="§ {{ p.paragraph }} · {{ p.name }}">
+              <a href="{% url 'main:createGraph' year p.paragraph %}" download
+                 aria-label="Pobierz wykres PNG dla § {{ p.paragraph }} · {{ p.name }} za {{ year }} rok">
+                <span>{{ p.paragraph }}</span><small>{{ p.name }}</small>
+              </a>
             </th>
             {% endfor %}
-        </tr>
+          </tr>
         </thead>
         <tbody>
-        {% for item in objectDatas %}
-        <tr>
-            <td align="left" valign="middle" width="auto" scope="col">
-                <span>{{ item.county }}</span>
-            </td>
-            {% for paragraph in item.data %}
-            <td align="center" valign="bottom" width="auto" scope="col">
-                {{paragraph.sum|intcomma}} zł
-                <!--                <br> (test-{{paragraph.paragraph}})-->
+          {% for row in report.rows %}
+          <tr>
+            <th scope="row">{{ row.name }}</th>
+            <td>{{ row.total|floatformat:"2g" }}</td>
+            {% for p, value in row.cells %}
+            <td data-code="§ {{ p.paragraph }}" title="{{ row.name }} · {{ p.name }}"{% if value == None %} class="no-entry"{% endif %}>
+              {% if value == None %}—{% else %}{{ value|floatformat:"2g" }}{% endif %}
             </td>
             {% endfor %}
-        </tr>
-        {% endfor %}
+          </tr>
+          {% endfor %}
         </tbody>
         <tfoot>
-        <tr class="footer-sum">
-            <td
-                    align="right"
-                    valign="middle"
-                    scope="col"
-                    width="auto"
-                    class="text-uppercase table-vertical"
-            >
-                Razem
-            </td>
-            {% for par, sum in paragraphSums.items %}
-            <td
-                    class="table-vertical"
-                    align="center"
-                    valign="middle"
-                    width="200"
-                    scope="col"
-            >
-                {{sum|intcomma}} zł
-            </td>
-            {% endfor %}
-        </tr>
+          <tr><th scope="row">Razem</th><td>{{ report.total|floatformat:"2g" }}</td>
+            {% for p, total in report.total_cells %}<td data-code="§ {{ p.paragraph }}" title="{{ p.name }}">{{ total|floatformat:"2g" }}</td>{% endfor %}
+          </tr>
         </tfoot>
-    </table>
-</div>
-<div class="modal fade" id="archiveModal">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content"></div>
+      </table>
     </div>
+    {% else %}<p class="report-empty">Brak pozycji dla wybranego okresu i paragrafu.</p>{% endif %}
+  </div>
+</section>
+<div class="modal fade" id="mediaModal" tabindex="-1" aria-labelledby="mediaModalTitle">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content"></div></div>
 </div>
-<div class="modal fade" id="mediaModal">
-    <div class="modal-dialog modal-xl" role="document">
-        <div class="modal-content"></div>
-    </div>
-</div>
-<script type="text/javascript">
-    function openArchiveModal(button) {
-      var url = $(button).data("url");
-      $("#archiveModal .modal-content").load(url);
-      $("#archiveModal").modal("show");
-    }
-
-    function openMediaModal(button) {
-      var url = $(button).data("url");
-      $("#mediaModal .modal-content").load(url);
-      $("#mediaModal").modal("show");
-    }
+<script>
+  function openMediaModal(button) {
+    $("#mediaModal .modal-content").load(button.dataset.url);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("mediaModal")).show();
+  }
 </script>
-{% endif %}
 {% endblock %}

@@ -1,200 +1,114 @@
-{% extends 'base.html' %}
-{% load static %}
-{% load humanize %}
+{% extends "base.html" %}
 {% block content %}
-<div class="container pt-5">
-    <div class="row mb-1">
-        <div class="col-sm-2 col-md-2 col-lg-2">
-            <a href="{% url 'main:unit_details' countyCardSlug unit.slug year %}" class="btn-menu">
-                <span class="bi bi-arrow-90deg-left custom-icon"></span>
-            </a>
-        </div>
-        <div class="col-sm-6 col-md-6 col-lg-8 d-flex align-items-center justify-content-center">
-            <div>
-                <h5 class="h5 m-0 font-weight-bold">{{ unit }}</h5>
-            </div>
-        </div>
-        <div class="col-sm-2 col-md-2 col-lg-2 d-flex justify-content-end">
-            <div class="mx-2">
-                <a class="btn-menu" data-url="{% url 'main:archiveYears' unit.slug paragraph.slug %}"
-                   onclick="openArchiveModal(this)" data-toggle="info" title="Archiwum wydatku">
-                    <i class="bi bi-archive-fill custom-icon"></i>
-                </a>
-            </div>
-            {% if user.is_authenticated and perms.invoices.add_invoice %}
-            <div class="mx-2">
-                <a class="btn-menu" href="{% url 'invoices:newInvoice' %}" data-toggle="info" title="Nowa faktura">
-                    <i class="bi bi-plus-circle custom-icon"></i>
-                </a>
-            </div>
-            {% endif %}
-            <div class="mx-2">
-                <a class="btn-menu" href="{% url 'main:csvForCostListUnitDetails' unit.slug paragraph.slug year %}" data-toggle="info" title="Zapisz">
-                    <span class="bi bi-download custom-icon"></span>
-                </a>
-            </div>
-        </div>
+<section class="container report-page cost-sheet">
+  <header class="county-heading">
+    <div class="d-flex align-items-center gap-3">
+      <a class="btn-menu square-action" href="{% url 'main:unit_details' unit.county_unit.slug unit.slug year %}"
+         aria-label="Wróć do karty obiektu" title="Wróć do karty obiektu">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      </a>
+      <div>
+        <p class="sheet-label">{{ unit.type.type_short }} {{ unit.city }}{% if unit.object_name %} · {{ unit.object_name }}{% endif %}</p>
+        <h1 class="h3 fw-bold mb-0">{{ paragraph.name }}</h1>
+      </div>
     </div>
-    <div class="text-center mb-2">
-        {% if unit.object_name %}
-        <h5 class="h5 my-0">{{ unit.object_name }}</h5><br/>
-        {% endif %}
-        <h6 class="h6 my-0">Administrator:
-            <span>{{ unit.manager }}</span>
-        </h6>
-        {% if unit.information %}
-        <p>Informacje: {{ unit.information }}</p>
-        {% endif %}
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn-menu" href="{% url 'main:csvForCostListUnitDetails' unit.slug paragraph.slug year %}">
+        <i class="bi bi-download me-2" aria-hidden="true"></i>Eksport CSV
+      </a>
+      {% if perms.invoices.add_invoice %}
+      <a class="btn btn-main" href="{% url 'invoices:newInvoice' %}"><i class="bi bi-plus-lg me-2"></i>Nowa faktura</a>
+      {% endif %}
     </div>
-    <div class="text-center text-uppercase my-2">
-        <span>Dokumenty wystawione w <span class="info-color">{{ year }}</span> roku</span>
+  </header>
+
+  <div class="report-panel">
+    {% include "main/cost_identity.html" %}
+    <nav class="date-shortcuts" aria-label="Rok wystawienia dokumentów">
+      <strong>Rok wystawienia</strong>
+      {% for option in years %}
+      <a href="{% url 'main:unitCostList' unit.county_unit.slug unit.slug paragraph.slug option %}"
+         {% if option == year %}aria-current="true"{% endif %}>{{ option }}</a>
+      {% endfor %}
+    </nav>
+    <div class="payment-summary">
+      <div><p>§ {{ paragraph.paragraph }} · Koszty brutto w {{ year }} r.</p><strong>{{ summary.total|floatformat:"2g" }} zł</strong></div>
+      <div><p>Dokumenty</p><strong>{{ summary.documents }}</strong></div>
+      <div><p>Pozycje</p><strong>{{ items.paginator.count }}</strong></div>
     </div>
-</div>
-<div class="m-3">
-    <table class="table table-striped table-hover table-caption mb-5 font-size">
-        <caption class="title-caption py-3">
-            <span class="h4">§ {{ paragraph.paragraph }} - {{ paragraph.name }}</span><br/>
-            <small>Ostatnia aktualizacja: {{ lastUpdate.creation_date|date:'d.m.Y' }} r.</small>
-        </caption>
-        <thead class="table-dark">
-        <tr class="text-center">
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">Data faktury</th>
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">Nr. dokumentu</th>
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">Rodzaj dokumentu</th>
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">Okres</th>
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">Nr. licznika</th>
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">Czynsz</th>
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">Kompleksowa</th>
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">OSD</th>
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">Sprzedaż</th>
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">Kwota</th>
-            <th class="align-middle" align="center" valign="middle" width="auto" scope="col">Informacja</th>
-            <th></th>
-        </tr>
+  </div>
+
+  <section class="cost-group shadow-sm" aria-labelledby="item-list">
+    <header>
+      <h2 class="h5 fw-bold m-0" id="item-list">Pozycje dokumentów</h2>
+      <p class="cost-updated">
+        <i class="bi bi-clock-history" aria-hidden="true"></i>
+        Ostatnia aktualizacja:
+        {% if summary.last_update %}
+        <time datetime="{{ summary.last_update|date:'c' }}">{{ summary.last_update|date:"d.m.Y" }} r. · {{ summary.last_update|date:"H:i" }}</time>
+        {% else %}brak wpisów{% endif %}
+      </p>
+    </header>
+    {% if items %}
+    <div class="cost-detail-scroll" role="region" aria-label="Pozycje paragrafu {{ paragraph.paragraph }}" tabindex="0">
+      <table class="report-table cost-records cost-detail-table">
+        <thead>
+          <tr>
+            <th scope="col">Dokument</th>
+            <th scope="col">Okres rozliczeniowy</th>
+            <th scope="col">Umowa</th>
+            <th scope="col">Licznik i odczyt</th>
+            <th scope="col">Zużycie</th>
+            <th scope="col">Brutto</th>
+            <th scope="col"><span class="visually-hidden">Podgląd</span></th>
+          </tr>
         </thead>
         <tbody>
-        {% for item in items %}
-        <tr>
-            <td align="center" valign="middle" width="120" scope="col">{{ item.invoice_id.date }}</td>
-            <td align="left" valign="middle" width="180" scope="col">{{ item.invoice_id.no_invoice }}</td>
-            <td align="center" valign="middle" width="150" scope="col">{{ item.invoice_id.doc_types }}</td>
-            <td align="center" valign="middle" width="200" scope="col">
-                {% if item.period_from and item.period_from %}
-                {{ item.period_from|date:'d.m.Y' }} - {{ item.period_from|date:'d.m.Y' }}
-                {% endif %}
+          {% for item in items %}
+          <tr>
+            <td>
+              <strong>{{ item.invoice_id.no_invoice }}</strong>
+              <p class="small text-secondary">{{ item.invoice_id.doc_types }} · {{ item.invoice_id.date|date:"d.m.Y" }}</p>
+              {% if item.information %}<p class="small mt-1">{{ item.information }}</p>{% endif %}
             </td>
-            {% if item.counterReading %}
-            <td align="center" valign="middle" width="100" scope="col" data-toggle="info"
-                title="Stan licznika: {{ item.counterReading }}">
-                {% if item.measurementSystemNumber %}
-                {{ item.measurementSystemNumber }}
-                {% endif %}
+            <td data-label="Okres">{{ item.period_from|date:"d.m.Y" }} – {{ item.period_to|date:"d.m.Y" }}</td>
+            <td data-label="Umowa">{{ item.contract_types }}</td>
+            <td data-label="Licznik i odczyt">
+              <div>
+                {{ item.measurementSystemNumber|default:"—" }}
+                {% if item.counterReading %}<p class="small text-secondary">Stan · {{ item.counterReading }}</p>{% endif %}
+              </div>
             </td>
-            {% else %}
-            <td align="center" valign="middle" width="100" scope="col">
-                {% if item.measurementSystemNumber %}
-                {{ item.measurementSystemNumber }}
-                {% endif %}
+            <td data-label="Zużycie">
+              {% if item.consumption != None and measure or item.consumption %}
+              {{ item.consumption|floatformat:"2g" }} {{ measure }}
+              {% else %}—{% endif %}
             </td>
-            {% endif %}
-            <td align="center" valign="middle" width="110" scope="col">
-                {% if item.consumption and item.contract_types.id == 1 %}
-                {{ item.consumption }} {{ unitOfMeasure }}
-                {% endif %}
+            <td data-label="Brutto">{{ item.sum|floatformat:"2g" }} zł</td>
+            <td>
+              <button type="button" class="btn-menu square-action" title="Podgląd dokumentu"
+                      aria-label="Podgląd {{ item.invoice_id.no_invoice }}" data-bs-toggle="modal"
+                      data-bs-target="#invoiceInfoModal" data-url="{% url 'main:infoInvoice' item.invoice_id_id %}">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+              </button>
             </td>
-            <td align="center" valign="middle" width="110" scope="col">
-                {% if item.consumption and item.contract_types.id == 2 %}
-                {{ item.consumption }} {{ unitOfMeasure }}
-                {% endif %}
-            </td>
-            <td align="center" valign="middle" width="110" scope="col">
-                {% if item.consumption and item.contract_types.id == 3 %}
-                {{ item.consumption }} {{ unitOfMeasure }}
-                {% endif %}
-            </td>
-            <td align="center" valign="middle" width="110" scope="col">
-                {% if item.consumption and item.contract_types.id == 4 %}
-                {{ item.consumption }} {{ unitOfMeasure }}
-                {% endif %}
-            </td>
-            <td align="right" valign="middle" width="auto" scope="col">
-                {% if item.sum %}
-                {{ item.sum|intcomma }} zł
-                {% else %}
-                Uzupełnij
-                {% endif %}
-            </td>
-            <td align="left" valign="middle" width="20%" scope="col">{{ item.information|default_if_none:'' }}</td>
-            <td align="right" valign="middle" width="auto" scope="col">
-                <a class="btn-menu" data-url="{% url 'main:infoInvoice' item.invoice_id.id %}"
-                   onclick="openInvoiceInfoModal(this)">
-                    <i class="bi bi-eye"></i>
-                </a>
-            </td>
-            <!-- Dodaj inne wybrane propertisy tutaj -->
-        </tr>
-        {% endfor %}
+          </tr>
+          {% endfor %}
         </tbody>
-    </table>
-</div>
-<!-- Paginator -->
-<nav aria-labelledby="Page navigation">
-    <ul class="pagination justify-content-center">
-        {% if items.has_previous %}
-        <li class="page-item">
-            <a class="page-link" href="?page={{ items.previous_page_number }}">Poprzednia</a>
-        </li>
-        {% else %}
-        <li class="page-item disabled">
-            <a class="page-link" href="#" tabindex="-1" aria-disabled="true">Poprzednia</a>
-        </li>
-        {% endif %}
-        {% for i in items.paginator.page_range %}
-        {% if items.number == i %}
-        <li class="page-item active" aria-current="page">
-            <span class="page-link">
-              {{ i }}
-              <span class="sr-only"></span>
-            </span>
-        </li>
-        {% else %}
-        <li class="page-item">
-            <a class="page-link" href="?page={{ i }}">{{ i }}</a>
-        </li>
-        {% endif %}
-        {% endfor %}
-        {% if items.has_next %}
-        <li class="page-item">
-            <a class="page-link" href="?page={{ items.next_page_number }}">Następna</a>
-        </li>
-        {% else %}
-        <li class="page-item disabled">
-            <a class="page-link" href="#" tabindex="-1" aria-disabled="true">Następna</a>
-        </li>
-        {% endif %}
-    </ul>
-</nav>
-<!-- Modal -->
-<div class="modal fade" id="invoiceInfoModal">
-    <div class="modal-dialog modal-xl" role="document">
-        <div class="modal-content"></div>
+      </table>
     </div>
-</div>
-<div class="modal fade" id="archiveModal">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content"></div>
-    </div>
-</div>
-<script type="text/javascript">
-    function openInvoiceInfoModal(button) {
-      var url = $(button).data('url')
-      $('#invoiceInfoModal .modal-content').load(url)
-      $('#invoiceInfoModal').modal('show')
-    }
-    function openArchiveModal(button) {
-      var url = $(button).data('url')
-      $('#archiveModal .modal-content').load(url)
-      $('#archiveModal').modal('show')
-    }
-</script>
+    {% if items.has_other_pages %}
+    <nav class="unit-pages" aria-label="Strony pozycji">
+      <span>{{ items.start_index }}–{{ items.end_index }} z {{ items.paginator.count }}</span>
+      {% if items.has_previous %}<a class="btn-menu" href="?page={{ items.previous_page_number }}">Poprzednia</a>{% endif %}
+      <span>Strona {{ items.number }} z {{ items.paginator.num_pages }}</span>
+      {% if items.has_next %}<a class="btn-menu" href="?page={{ items.next_page_number }}">Następna</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <p class="report-empty">Brak pozycji dla tego paragrafu w {{ year }} roku.</p>
+    {% endif %}
+  </section>
+</section>
+{% include "main/cost_invoice_preview.html" %}
 {% endblock %}
