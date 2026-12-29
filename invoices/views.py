@@ -8,6 +8,7 @@ from django.views import View
 from invoices.models import Invoice, InvoiceItems, DocumentTypes, ContractTypes
 from invoices.forms import InvoiceForm, InvoiceItemsForm
 from django.db.models import Sum, F
+from django.utils import timezone
 from core.data_db import ParagraphEnum
 
 logger = logging.getLogger(__name__)
@@ -29,7 +30,10 @@ class NewInvoiceView(LoginRequiredMixin, PermissionRequiredMixin, View):
     template_name = "invoices/form_invoice.html"
 
     def get(self, request):
-        form = InvoiceForm(initial={"doc_types": DocumentTypes.objects.first()})
+        form = InvoiceForm(initial={
+            "doc_types": DocumentTypes.objects.first(),
+            "date_receipt": timezone.localdate(),
+        })
         return render(request, self.template_name, {"form": form, "new": True})
 
     def post(self, request):
