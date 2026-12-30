@@ -44,7 +44,9 @@ class GenreMainView( View):
                     When(name_id__startswith="U", then=Value(2)),
                     default=Value(99),
                     output_field=IntegerField(),),
-                number_part=Cast(Substr("name_id", 3), IntegerField()),).order_by("prefix_order", "number_part"))
+                number_part=Cast(Substr("name_id", 3), IntegerField()),).order_by(
+                    "prefix_order", "number_part"
+                ).prefetch_related("cpv"))
 
             context = {'year': year, 'genres':genres, "limits":limits, "site_genre":True}
             return render(request, self.template, context)
