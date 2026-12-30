@@ -9,7 +9,7 @@ Group=wiir
 WorkingDirectory=/opt/wiir-ko
 Environment=PYTHONUNBUFFERED=1
 Environment=MPLCONFIGDIR=/var/lib/wiir-ko/matplotlib
-ExecStart=/opt/wiir-ko/.venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8001 --timeout 120 --access-logfile - --error-logfile - PoliceUnitsMaintenanceCards.wsgi:application
+ExecStart=/opt/wiir-ko/.venv-runtime/bin/python -m gunicorn --workers 2 --bind 127.0.0.1:8001 --timeout 120 --access-logfile - --error-logfile - PoliceUnitsMaintenanceCards.wsgi:application
 Restart=on-failure
 RestartSec=3
 

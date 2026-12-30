@@ -134,8 +134,9 @@ dmypy.json
 .vscode
 .sqlite3
 .collected-static/
-deployment/offline/wheels/*.whl
-deployment/offline/python/*.tar.gz
-deployment/offline/python/SHA256SUMS
-deployment/runtime/
-wiir-ko-linux-offline.tar.gz
+deployment/offline/wheels-py310/*.whl
+deployment/backups/
+wiir-ko-ubuntu2204-py310-offline.tar.gz
+wiir-ko-ubuntu2204-py310-offline.tar.gz.sha256
+.venv-local/
+.venv-runtime/

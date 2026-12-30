@@ -1,7 +1,33 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from cpvdict.models import Typecpv
+from cpvdict.models import Genre, Typecpv
+
+
+class GenrePageTests(TestCase):
+    def setUp(self):
+        self.url = reverse("main:genreMain")
+
+    def test_empty_classification_uses_report_layout(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Brak pozycji klasyfikacji")
+        self.assertContains(response, 'class="report-panel genre-panel"')
+        self.assertNotContains(response, "<table")
+
+    def test_cpv_description_stays_available_below_code(self):
+        genre = Genre.objects.create(name_id="D-1", name="Materiały biurowe")
+        cpv = Typecpv.objects.create(no_cpv="30192000-1", name="Artykuły biurowe")
+        genre.cpv.add(cpv)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Materiały biurowe")
+        self.assertContains(response, 'class="tag-cpv" tabindex="0" data-toggle="info"')
+        self.assertContains(response, 'data-bs-placement="bottom"')
+        self.assertContains(response, 'title="Artykuły biurowe"')
 
 
 class DictionaryTests(TestCase):

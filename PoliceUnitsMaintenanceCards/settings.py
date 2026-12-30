@@ -96,9 +96,9 @@ WSGI_APPLICATION = 'PoliceUnitsMaintenanceCards.wsgi.application'
 # https://docs.djangoproject.com/en/4.1/ref/settings/#databases
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',  #procukcja
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "produkcja_db.sqlite3",  # procukcja
         # 'NAME': BASE_DIR / 'testowa.sqlite3', #develop
     }
 }
