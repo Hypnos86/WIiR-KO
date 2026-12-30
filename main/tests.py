@@ -478,11 +478,38 @@ class ApplicationTests(TestCase):
 
         response = self.client.post(url, {
             "county_unit": unit.county_unit_id, "county_swop": unit.county_swop_id,
-            "type": unit.type_id, "address": unit.address, "zip_code": unit.zip_code,
-            "city": unit.city, "object_name": unit.object_name or "",
-            "manager": "Testowy administrator", "status": "on",
+            "type": unit.type_id, "address": "UL. PRZYKŁADOWA 15", "zip_code": unit.zip_code,
+            "city": "pOZNAŃ", "object_name": unit.object_name or "",
+            "manager": "TESTOWY ADMINISTRATOR", "status": "on",
             "information": unit.information or "",
         })
         self.assertEqual(response.status_code, 302)
         unit.refresh_from_db()
+        self.assertEqual(unit.address, "ul. Przykładowa 15")
+        self.assertEqual(unit.city, "Poznań")
         self.assertEqual(unit.manager, "Testowy administrator")
+
+    def test_new_unit_normalizes_address_city_object_name_and_manager(self):
+        source = self.item.unit
+        editor = User.objects.create_user("unit_creator")
+        editor.user_permissions.add(Permission.objects.get(content_type__app_label="units", codename="add_unit"))
+        self.client.force_login(editor)
+
+        response = self.client.post(reverse("units:newUnit"), {
+            "county_unit": source.county_unit_id,
+            "county_swop": source.county_swop_id,
+            "type": source.type_id,
+            "address": "OS. PRZYJAŹNI 2",
+            "zip_code": source.zip_code,
+            "city": "gNIEZNO",
+            "object_name": "  BUDYNEK   ADMINISTRACYJNY ",
+            "manager": "TESTOWY ADMINISTRATOR",
+            "status": "on",
+        })
+
+        self.assertEqual(response.status_code, 302)
+        unit = Unit.objects.get(address="os. Przyjaźni 2")
+        self.assertEqual(unit.city, "Gniezno")
+        self.assertEqual(unit.object_name, "Budynek administracyjny")
+        self.assertEqual(unit.manager, "Testowy administrator")
+        self.assertEqual(unit.author, editor)

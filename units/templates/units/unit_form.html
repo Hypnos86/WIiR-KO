@@ -48,7 +48,10 @@
       <section class="unit-editor-section" aria-labelledby="unit-location-title">
         <h2 id="unit-location-title">Lokalizacja</h2>
         <div class="unit-editor-grid">
-          <div class="unit-editor-span-2">{{ form.address|bootstrap }}</div>
+          <div class="unit-editor-span-2">
+            {{ form.address|bootstrap }}
+            <p class="small text-secondary mt-1 mb-0">Przykład: ul. Przykładowa 1, os. Przyjaźni 2 lub Przykładowa 1.</p>
+          </div>
           <div>{{ form.zip_code|bootstrap }}</div>
           <div>{{ form.city|bootstrap }}</div>
           <div class="unit-editor-span-2">{{ form.object_name|bootstrap }}</div>
