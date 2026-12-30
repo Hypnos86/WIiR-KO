@@ -1,4 +1,23 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const footer = document.querySelector(".app-footer-shell");
+  if (!footer) return;
+
+  const reserveFooterSpace = () => {
+    document.documentElement.style.setProperty(
+      "--app-footer-height",
+      `${Math.ceil(footer.getBoundingClientRect().height)}px`
+    );
+  };
+
+  reserveFooterSpace();
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(reserveFooterSpace).observe(footer);
+  } else {
+    window.addEventListener("resize", reserveFooterSpace);
+  }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
   const dialog = document.getElementById("login");
   if (!dialog) return;
   const password = dialog.querySelector("#password");

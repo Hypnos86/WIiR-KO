@@ -103,10 +103,12 @@ body {
   --accent-plum-dark: #5b405d;
   --accent-plum-soft: #f5f0f5;
   --accent-plum-border: #dacbdb;
+  --app-footer-height: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* Stopka widoczna przy dolnej krawędzi okna */
-.app-body { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
+html { scroll-padding-bottom: var(--app-footer-height); }
+.app-body { padding-bottom: var(--app-footer-height); }
 .app-footer-shell {
   position: fixed;
   right: 0;
@@ -128,7 +130,7 @@ body {
   line-height: 1.5;
 }
 @media (max-width: 360px) {
-  .app-body { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+  :root { --app-footer-height: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
 }
 @media print {
   .app-body { padding-bottom: 0; }
@@ -621,17 +623,6 @@ td {
   color: white;
 }
 
-    a {
-        text-decoration: none;
-        color: white;
-        display: block;
-        padding-right: 1.5rem;
-    }
-
-    &:hover {
-        color: #0a4275;
-    }
-
 .tag {
     color: white;
     background-color: #0a4275;
@@ -693,12 +684,14 @@ td {
 .genre-help { width: fit-content; user-select: none; cursor: help; }
 .genre-help:focus-visible { outline: 2px solid var(--accent-plum); outline-offset: 2px; }
 .genre-summary { justify-content: space-between; }
+.genre-summary, .cpv-dictionary .report-totals { color: var(--accent-plum-dark); }
 .genre-scroll { max-height: min(65vh, 52rem); overflow: auto; }
 .genre-table { table-layout: fixed; }
 .genre-table tr > :first-child { width: 4.5rem; text-align: center; }
 .genre-table tr > :nth-child(2) { width: 6rem; text-align: center; }
 .genre-table tr > :nth-child(3) { width: 44%; }
 .genre-table tbody td:first-child { color: #5a6f82; }
+.genre-table tbody th { color: #08335c; }
 .genre-name { color: #08335c; font-weight: 500; overflow-wrap: anywhere; }
 .genre-id {
   display: inline-block;
@@ -726,8 +719,8 @@ td {
   .genre-limits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .genre-scroll { max-height: none; }
   .genre-table, .genre-table tbody { display: block; }
-  .genre-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
-  .genre-table tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem .75rem; padding: 1rem; }
+  .genre-table thead { display: none; }
+  .genre-table tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem .75rem; padding: 1rem; color: #212529; }
   .genre-table tbody tr > :is(td, th) { width: auto; padding: 0; border: 0; }
   .genre-table tbody tr > :first-child { grid-column: 1; text-align: left; }
   .genre-table tbody tr > :nth-child(2) { grid-column: 2; text-align: left; }
@@ -907,7 +900,19 @@ td {
   padding: 1rem 1.25rem;
   border-top: 4px solid var(--accent-plum);
 }
-.county-entry, .invoice-line + .invoice-line { border-top: 1px solid #dee2e6; }
+.county-entry {
+  margin: .55rem .75rem;
+  border: 1px solid #dee2e6;
+  border-radius: .75rem;
+  background: white;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.county-entry:is(:hover, :focus-within) {
+  border-color: var(--accent-plum-border);
+  background: #f5f5f5;
+  box-shadow: inset 4px 0 var(--accent-plum);
+}
+.invoice-line + .invoice-line { border-top: 1px solid #dee2e6; }
 .county-link {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -921,9 +926,7 @@ td {
   overflow-wrap: anywhere;
 }
 .county-link:hover, .county-link:focus-visible {
-  color: #057570;
-  background: #f5f5f5;
-  box-shadow: inset 4px 0 #057570;
+  color: var(--accent-plum-dark);
 }
 .unit-symbol {
   font-size: 1.35rem;
@@ -1619,10 +1622,13 @@ td {
 .cpv-table td:last-child { overflow-wrap: anywhere; }
 @media (max-width: 575px) {
   .cpv-filter { grid-template-columns: minmax(0, 1fr); }
+  .cpv-table, .cpv-table tbody { display: block; }
+  .cpv-table thead { display: none; }
+  .cpv-table tbody tr { display: block; padding: .85rem 1rem; color: #212529; }
   .cpv-table tr > :first-child { display: none; }
-  .cpv-table tr > :nth-child(2) { width: 7.5rem; }
-  .cpv-table :is(th,td) { padding: .7rem .45rem; }
-  .cpv-table tbody th span { font-size: .82rem; padding: .3rem; }
+  .cpv-table tbody :is(th,td) { display: block; width: 100%; padding: 0; border: 0; text-align: left; color: #212529; background: transparent; }
+  .cpv-table tbody td:last-child { margin-top: .45rem; line-height: 1.45; }
+  .cpv-table tbody th span { font-size: .82rem; }
 }
 
 /* Rejestr użytkowników */
